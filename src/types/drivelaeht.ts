@@ -9,11 +9,17 @@ export interface SessionUser {
   email: string;
   username: string;
   avatarUrl: string | null;
+  bannerUrl?: string | null;
+  bannerColor?: string | null;
+  bio?: string | null;
+  statusText?: string | null;
   status: UserStatus;
   role: Role;
   storageUsed: number;
+  storageQuota?: number;
   isEmailVerified: boolean;
   themePreference: string;
+  createdAt?: string | Date;
 }
 
 export interface ActiveSessionItem {

@@ -2,23 +2,49 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type ThemeId = "light" | "dark" | "capuccino" | "rose-pine" | "catppuccin";
+export type ThemeId = "light" | "dark" | "capuccino" | "rose-pine" | "catppuccin";
 
-interface ThemeOption {
+export interface ThemeOption {
   id: ThemeId;
   label: string;
+  description: string;
   iconColor: string;
 }
 
-const THEME_OPTIONS: ThemeOption[] = [
-  { id: "light", label: "Light", iconColor: "#f59e0b" },
-  { id: "dark", label: "Dark", iconColor: "#10b981" },
-  { id: "capuccino", label: "Capuccino", iconColor: "#d4a373" },
-  { id: "rose-pine", label: "Rosé Pine", iconColor: "#ebbcba" },
-  { id: "catppuccin", label: "Catppuccin", iconColor: "#cba6f7" },
+export const THEME_OPTIONS: ThemeOption[] = [
+  {
+    id: "light",
+    label: "Light",
+    description: "Claro y limpio para entornos luminosos",
+    iconColor: "#f59e0b",
+  },
+  {
+    id: "dark",
+    label: "Dark",
+    description: "Oscuro neutro de alto contraste",
+    iconColor: "#10b981",
+  },
+  {
+    id: "capuccino",
+    label: "Capuccino",
+    description: "Tonos cálidos café y crema",
+    iconColor: "#d4a373",
+  },
+  {
+    id: "rose-pine",
+    label: "Rosé Pine",
+    description: "Púrpura profundo con acentos rosados",
+    iconColor: "#ebbcba",
+  },
+  {
+    id: "catppuccin",
+    label: "Catppuccin",
+    description: "Mocha suave con acentos lavanda",
+    iconColor: "#cba6f7",
+  },
 ];
 
-function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
+export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
   switch (id) {
     case "light":
       return (
@@ -58,19 +84,38 @@ function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
   }
 }
 
+export function applyAppTheme(next: ThemeId) {
+  document.documentElement.setAttribute("data-theme", next);
+  document.documentElement.classList.toggle("dark", next !== "light");
+  localStorage.setItem("drivelaeht-theme", next);
+  window.dispatchEvent(new CustomEvent("drivelaeht-theme-change", { detail: next }));
+}
+
+export function getSavedAppTheme(): ThemeId {
+  if (typeof window === "undefined") return "dark";
+  const saved = localStorage.getItem("drivelaeht-theme") as ThemeId | null;
+  const valid = THEME_OPTIONS.some((item) => item.id === saved);
+  return valid && saved ? saved : "dark";
+}
+
 export function ThemeToggle() {
   const [theme, setTheme] = useState<ThemeId | null>(null);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("drivelaeht-theme") as ThemeId | null;
-    const valid = THEME_OPTIONS.some((item) => item.id === saved);
-    const initial: ThemeId = valid && saved ? saved : "dark";
-
+    const initial = getSavedAppTheme();
     document.documentElement.setAttribute("data-theme", initial);
     document.documentElement.classList.toggle("dark", initial !== "light");
     setTheme(initial);
+
+    function handleThemeSync(event: Event) {
+      const custom = event as CustomEvent<ThemeId>;
+      if (custom.detail) setTheme(custom.detail);
+    }
+
+    window.addEventListener("drivelaeht-theme-change", handleThemeSync);
+    return () => window.removeEventListener("drivelaeht-theme-change", handleThemeSync);
   }, []);
 
   useEffect(() => {
@@ -95,9 +140,7 @@ export function ThemeToggle() {
   }, []);
 
   function selectTheme(next: ThemeId) {
-    document.documentElement.setAttribute("data-theme", next);
-    document.documentElement.classList.toggle("dark", next !== "light");
-    localStorage.setItem("drivelaeht-theme", next);
+    applyAppTheme(next);
     setTheme(next);
     setOpen(false);
   }
@@ -108,25 +151,25 @@ export function ThemeToggle() {
     return (
       <div
         aria-hidden="true"
-        className="h-9 w-28 animate-pulse rounded-lg border border-edge bg-surface"
+        className="h-8 w-10 sm:h-9 sm:w-28 shrink-0 animate-pulse rounded-lg border border-edge bg-surface"
       />
     );
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative shrink-0">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        aria-label="Seleccionar tema"
-        className="inline-flex h-9 items-center gap-2 rounded-lg border border-edge bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+        aria-label={`Tema actual: ${current.label}`}
+        className="inline-flex h-8 sm:h-9 shrink-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-edge bg-surface px-2.5 sm:px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
       >
         <ThemeIcon id={current.id} color={current.iconColor} />
-        <span>{current.label}</span>
+        <span className="hidden sm:inline">{current.label}</span>
         <svg
-          className={`h-3.5 w-3.5 text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+          className={`h-3 w-3 sm:h-3.5 sm:w-3.5 text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -139,7 +182,7 @@ export function ThemeToggle() {
       {open && (
         <div
           role="listbox"
-          className="absolute right-0 z-50 mt-2 w-44 rounded-xl border border-edge bg-surface p-1.5 shadow-lg"
+          className="fixed sm:absolute top-[3.6rem] sm:top-full left-3.5 right-3.5 sm:left-auto sm:right-0 z-50 sm:mt-2.5 w-auto sm:w-48 rounded-xl border border-edge bg-surface p-1.5 shadow-xl"
         >
           {THEME_OPTIONS.map((option) => {
             const active = option.id === theme;
@@ -150,7 +193,7 @@ export function ThemeToggle() {
                 role="option"
                 aria-selected={active}
                 onClick={() => selectTheme(option.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 sm:px-2.5 sm:py-2 text-left text-xs transition-colors ${
                   active
                     ? "bg-accent-soft font-semibold text-accent"
                     : "text-ink hover:bg-surface-hover"

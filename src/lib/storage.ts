@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+export type ProfileMediaKind = "avatar" | "banner";
+
 export function getStorageRoot(): string {
   const configuredRoot = process.env.STORAGE_ROOT?.trim() || "./storage";
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), configuredRoot);
@@ -112,6 +114,61 @@ export function ensureUserThumbnailsDir(email: string): string {
   return thumbnailsDir;
 }
 
+export function ensureUserProfileMediaDir(
+  email: string,
+  mediaType: ProfileMediaKind
+): string {
+  const userDir = ensureUserStorageDir(email);
+  const mediaDir = path.resolve(
+    /*turbopackIgnore: true*/ userDir,
+    "UserProfile",
+    mediaType
+  );
+
+  if (!mediaDir.startsWith(userDir + path.sep)) {
+    throw new Error("Invalid user profile media path");
+  }
+
+  fs.mkdirSync(mediaDir, { recursive: true });
+  return mediaDir;
+}
+
+export function deleteUserProfileMediaByUrl(
+  email: string,
+  mediaType: ProfileMediaKind,
+  previousUrl: string | null | undefined
+): void {
+  if (!previousUrl) {
+    return;
+  }
+
+  const cleanPath = previousUrl.split("?")[0];
+  const filename = sanitizeFileName(path.basename(cleanPath));
+  if (!filename || filename === "." || filename === "..") {
+    return;
+  }
+
+  const candidatePaths = [
+    path.resolve(
+      /*turbopackIgnore: true*/ ensureUserProfileMediaDir(email, mediaType),
+      filename
+    ),
+    path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      "public",
+      "uploads",
+      "profiles",
+      filename
+    ),
+  ];
+
+  for (const candidate of candidatePaths) {
+    if (fs.existsSync(candidate)) {
+      fs.rmSync(candidate, { force: true });
+    }
+  }
+}
+
 export function buildStoredFileName(originalName: string): string {
   const safeName = sanitizeFileName(originalName);
   const id = crypto.randomUUID();
@@ -177,4 +234,41 @@ export function deleteUserStorageDir(email: string): void {
   if (fs.existsSync(userDir)) {
     fs.rmSync(userDir, { recursive: true, force: true });
   }
+}
+
+export function reconcileUserStorageDirs(activeEmails: string[]): string[] {
+  const storageRoot = getStorageRoot();
+  if (!fs.existsSync(storageRoot)) {
+    return [];
+  }
+
+  const allowedFolders = new Set(
+    activeEmails.map((email) => sanitizeEmailFolder(email))
+  );
+
+  const entries = fs.readdirSync(storageRoot, { withFileTypes: true });
+  const removedFolders: string[] = [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+
+    if (!allowedFolders.has(entry.name)) {
+      const candidatePath = path.resolve(
+        /*turbopackIgnore: true*/ storageRoot,
+        entry.name
+      );
+
+      if (
+        candidatePath.startsWith(storageRoot + path.sep) &&
+        candidatePath !== storageRoot
+      ) {
+        fs.rmSync(candidatePath, { recursive: true, force: true });
+        removedFolders.push(entry.name);
+      }
+    }
+  }
+
+  return removedFolders;
 }

@@ -11,28 +11,20 @@ async function SessionActions() {
     return (
       <Link
         href="/dashboard"
-        className="inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-xs sm:text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+        className="inline-flex h-8 sm:h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-accent px-3 sm:px-4 text-xs sm:text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
       >
-        Ir al Dashboard
+        Dashboard
       </Link>
     );
   }
 
   return (
-    <>
-      <Link
-        href="/login"
-        className="inline-flex h-9 items-center rounded-lg border border-edge bg-surface px-3 sm:px-3.5 text-xs sm:text-sm font-medium text-ink transition-colors hover:bg-surface-hover"
-      >
-        Iniciar sesión
-      </Link>
-      <Link
-        href="/register"
-        className="inline-flex h-9 items-center rounded-lg bg-accent px-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
-      >
-        Crear cuenta
-      </Link>
-    </>
+    <Link
+      href="/login"
+      className="inline-flex h-8 sm:h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-accent px-3 sm:px-4 text-xs sm:text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+    >
+      Iniciar sesión
+    </Link>
   );
 }
 
@@ -43,7 +35,7 @@ export function Navbar() {
       sessionActions={
         <Suspense
           fallback={
-            <span className="inline-flex h-9 items-center px-3 rounded-lg border border-edge text-muted text-xs">
+            <span className="inline-flex h-8 sm:h-9 shrink-0 items-center whitespace-nowrap rounded-lg border border-edge px-3 text-xs text-muted">
               Cargando...
             </span>
           }

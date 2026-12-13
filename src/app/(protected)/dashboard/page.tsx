@@ -1,379 +1,382 @@
-"use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/session";
 import { formatStorageSize } from "@/lib/format";
-import type { FileItem, FolderItem } from "@/types/drivelaeht";
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const [folders, setFolders] = useState<FolderItem[]>([]);
-  const [files, setFiles] = useState<FileItem[]>([]);
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"explorer" | "starred" | "trash">(
-    "explorer"
+export const metadata: Metadata = {
+  title: "Dashboard — Drivelaeht",
+  description:
+    "Panel estadístico y resumen de almacenamiento, carpetas, archivos, portapapeles y contactos en Drivelaeht.",
+};
+
+interface StatCardItem {
+  label: string;
+  value: string;
+  helper: string;
+  href: string;
+  accent?: boolean;
+}
+
+async function DashboardOverviewContent() {
+  const sessionUser = await getCurrentUser();
+
+  if (!sessionUser) {
+    redirect("/login");
+  }
+
+  const [
+    dbUser,
+    totalFolders,
+    activeFilesCount,
+    starredFilesCount,
+    trashedFilesCount,
+    clipboardCount,
+    contactsCount,
+    recentFiles,
+    recentFolders,
+    recentClips,
+  ] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: sessionUser.id },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        status: true,
+        storageUsed: true,
+        avatarUrl: true,
+      },
+    }),
+    prisma.folder.count({
+      where: { userId: sessionUser.id, deletedAt: null },
+    }),
+    prisma.file.count({
+      where: { userId: sessionUser.id, deletedAt: null },
+    }),
+    prisma.file.count({
+      where: { userId: sessionUser.id, deletedAt: null, isStarred: true },
+    }),
+    prisma.file.count({
+      where: { userId: sessionUser.id, deletedAt: { not: null } },
+    }),
+    prisma.clipboard.count({
+      where: { userId: sessionUser.id },
+    }),
+    prisma.contact.count({
+      where: { userId: sessionUser.id },
+    }),
+    prisma.file.findMany({
+      where: { userId: sessionUser.id, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        filename: true,
+        size: true,
+        mimeType: true,
+        isStarred: true,
+      },
+    }),
+    prisma.folder.findMany({
+      where: { userId: sessionUser.id, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: {
+        id: true,
+        name: true,
+      },
+    }),
+    prisma.clipboard.findMany({
+      where: { userId: sessionUser.id },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true,
+        content: true,
+        type: true,
+      },
+    }),
+  ]);
+
+  const username = dbUser?.username ?? sessionUser.username;
+  const storageUsedBytes = Number(
+    dbUser?.storageUsed ?? sessionUser.storageUsed ?? 0
   );
-  const [newFolderName, setNewFolderName] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const quotaBytes = 5 * 1024 * 1024 * 1024;
+  const usagePercent = Math.min(
+    100,
+    Math.round((Math.max(0, storageUsedBytes) / quotaBytes) * 100)
+  );
 
-  const loadDriveData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const folderParams = new URLSearchParams();
-      const fileParams = new URLSearchParams();
-
-      if (viewMode === "trash") {
-        folderParams.set("trashed", "true");
-        fileParams.set("trashed", "true");
-      } else if (viewMode === "starred") {
-        fileParams.set("starred", "true");
-      } else if (currentFolderId) {
-        folderParams.set("parentId", currentFolderId);
-        fileParams.set("folderId", currentFolderId);
-      }
-
-      const [foldersRes, filesRes] = await Promise.all([
-        viewMode === "starred"
-          ? Promise.resolve(null)
-          : fetch(`/api/folders?${folderParams.toString()}`),
-        fetch(`/api/files?${fileParams.toString()}`).catch(() => null),
-      ]);
-
-      if (foldersRes && foldersRes.ok) {
-        const folderJson = await foldersRes.json();
-        setFolders(folderJson.folders ?? []);
-      } else {
-        setFolders([]);
-      }
-
-      if (filesRes && filesRes.ok) {
-        const fileJson = await filesRes.json();
-        setFiles(fileJson.files ?? []);
-      } else {
-        setFiles([]);
-      }
-    } catch {
-      setError("No se pudieron cargar los elementos del Drive");
-    } finally {
-      setLoading(false);
-    }
-  }, [currentFolderId, viewMode]);
-
-  useEffect(() => {
-    loadDriveData();
-  }, [loadDriveData]);
-
-  async function handleCreateFolder(e: FormEvent) {
-    e.preventDefault();
-    if (!newFolderName.trim()) return;
-
-    setError(null);
-    const res = await fetch("/api/folders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newFolderName.trim(),
-        parentId: currentFolderId,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Error al crear carpeta");
-      return;
-    }
-
-    setNewFolderName("");
-    await loadDriveData();
-  }
-
-  async function handleUploadFile(e: FormEvent) {
-    e.preventDefault();
-    if (!selectedFile) return;
-
-    setUploading(true);
-    setError(null);
-
-    try {
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      if (currentFolderId) {
-        formData.append("folderId", currentFolderId);
-      }
-
-      const res = await fetch("/api/files/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Error al subir archivo");
-        return;
-      }
-
-      setSelectedFile(null);
-      await loadDriveData();
-      router.refresh();
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function handleToggleStar(file: FileItem) {
-    const res = await fetch(`/api/files/${file.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isStarred: !file.isStarred }),
-    });
-    if (res.ok) {
-      await loadDriveData();
-    }
-  }
-
-  async function handleDeleteFile(fileId: string, permanent = false) {
-    const query = permanent ? "?permanent=true" : "";
-    const res = await fetch(`/api/files/${fileId}${query}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      await loadDriveData();
-      router.refresh();
-    }
-  }
-
-  async function handleDeleteFolder(folderId: string, permanent = false) {
-    const query = permanent ? "?permanent=true" : "";
-    const res = await fetch(`/api/folders/${folderId}${query}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      if (currentFolderId === folderId) {
-        setCurrentFolderId(null);
-      }
-      await loadDriveData();
-      router.refresh();
-    }
-  }
-
-  const visibleBytes = files.reduce((acc, item) => acc + Number(item.size || 0), 0);
+  const stats: StatCardItem[] = [
+    {
+      label: "Espacio utilizado",
+      value: formatStorageSize(storageUsedBytes),
+      helper: `${usagePercent}% de ${formatStorageSize(quotaBytes)}`,
+      href: "/settings",
+      accent: true,
+    },
+    {
+      label: "Archivos activos",
+      value: String(activeFilesCount),
+      helper: `${starredFilesCount} destacados · ${trashedFilesCount} en papelera`,
+      href: "/dashboard",
+    },
+    {
+      label: "Carpetas",
+      value: String(totalFolders),
+      helper: "Estructura activa por cuenta",
+      href: "/dashboard",
+    },
+    {
+      label: "Portapapeles y Contactos",
+      value: String(clipboardCount + contactsCount),
+      helper: `${clipboardCount} clips · ${contactsCount} contactos`,
+      href: "/clipboard",
+    },
+  ];
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Explorador</h1>
-          <p className="text-xs text-neutral-400 font-mono">
-            {viewMode === "trash"
-              ? "Papelera"
-              : viewMode === "starred"
-                ? "Destacados"
-                : currentFolderId
-                  ? `Carpeta ID: ${currentFolderId}`
-                  : "Raíz del usuario"}
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-7">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-edge pb-5">
+        <div className="space-y-1">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
+            Resumen general
+          </p>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-ink">
+            Hola, {username}
+          </h1>
+          <p className="text-xs sm:text-sm text-muted">
+            Vista estadística de tu espacio privado en Drivelaeht.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setViewMode("explorer");
-              setCurrentFolderId(null);
-            }}
-            className={`px-3 py-1.5 rounded-lg border ${
-              viewMode === "explorer"
-                ? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-                : "border-neutral-800 text-neutral-300"
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/clipboard"
+            className="inline-flex h-9 items-center rounded-xl border border-edge bg-surface px-3.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
           >
-            Todos
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("starred")}
-            className={`px-3 py-1.5 rounded-lg border ${
-              viewMode === "starred"
-                ? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-                : "border-neutral-800 text-neutral-300"
-            }`}
+            Portapapeles
+          </Link>
+          <Link
+            href="/contacts"
+            className="inline-flex h-9 items-center rounded-xl border border-edge bg-surface px-3.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
           >
-            Destacados
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("trash")}
-            className={`px-3 py-1.5 rounded-lg border ${
-              viewMode === "trash"
-                ? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-                : "border-neutral-800 text-neutral-300"
-            }`}
+            Contactos
+          </Link>
+          <Link
+            href="/settings"
+            className="inline-flex h-9 items-center rounded-xl bg-accent px-3.5 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
           >
-            Papelera
-          </button>
+            Ajustes y cuenta
+          </Link>
         </div>
-      </header>
+      </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
-          {error}
-        </div>
-      )}
-
-      {viewMode === "explorer" && (
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <form
-            onSubmit={handleCreateFolder}
-            className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4 flex items-center gap-2"
+      <section
+        aria-label="Métricas principales"
+        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {stats.map((item) => (
+          <Link
+            key={item.label}
+            href={item.href}
+            className="group rounded-2xl border border-edge bg-surface p-4 transition-colors hover:border-accent/40 hover:bg-surface-hover/60 flex flex-col justify-between gap-3"
           >
-            <input
-              type="text"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder="Nueva carpeta..."
-              className="flex-1 rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 focus:outline-none focus:border-emerald-500"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-sm font-medium"
-            >
-              Crear
-            </button>
-          </form>
-
-          <form
-            onSubmit={handleUploadFile}
-            className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4 flex items-center gap-2"
-          >
-            <input
-              type="file"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-              className="flex-1 text-xs text-neutral-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-neutral-800 file:text-neutral-200 hover:file:bg-neutral-700"
-            />
-            <button
-              type="submit"
-              disabled={!selectedFile || uploading}
-              className="px-4 py-2 rounded-lg bg-emerald-500 text-neutral-950 hover:bg-emerald-400 disabled:opacity-50 text-sm font-semibold"
-            >
-              {uploading ? "Subiendo..." : "Subir"}
-            </button>
-          </form>
-        </section>
-      )}
-
-      {currentFolderId && viewMode === "explorer" && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setCurrentFolderId(null)}
-            className="text-xs font-mono text-emerald-400 hover:underline"
-          >
-            ← Volver a la raíz
-          </button>
-        </div>
-      )}
-
-      {loading ? (
-        <p className="text-sm text-neutral-400">Cargando elementos...</p>
-      ) : (
-        <div className="space-y-6">
-          {folders.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="text-xs font-mono uppercase text-neutral-400">
-                Carpetas ({folders.length})
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {folders.map((folder) => (
-                  <div
-                    key={folder.id}
-                    className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4 flex items-center justify-between gap-2"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (viewMode === "explorer") {
-                          setCurrentFolderId(folder.id);
-                        }
-                      }}
-                      className="text-left font-medium text-sm truncate hover:text-emerald-400 transition-colors"
-                    >
-                      {folder.name}
-                    </button>
-                    <div className="flex items-center gap-2 text-xs">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleDeleteFolder(folder.id, viewMode === "trash")
-                        }
-                        className="text-red-400 hover:underline"
-                      >
-                        {viewMode === "trash" ? "Eliminar" : "Papelera"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-mono uppercase text-neutral-400">
-              <h2>Archivos ({files.length})</h2>
-              <span>Total en vista: {formatStorageSize(visibleBytes)}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">
+                {item.label}
+              </span>
+              {item.accent && (
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-accent">
+                  {usagePercent}%
+                </span>
+              )}
             </div>
-            {files.length === 0 ? (
-              <p className="text-sm text-neutral-500">
-                No hay archivos en esta vista.
+
+            <div className="space-y-1">
+              <p className="font-mono text-xl sm:text-2xl font-semibold tracking-tight text-ink">
+                {item.value}
               </p>
-            ) : (
-              <div className="divide-y divide-neutral-800 rounded-xl border border-neutral-800 bg-neutral-900/40">
-                {files.map((file) => (
-                  <div
-                    key={file.id}
-                    className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">{file.filename}</p>
-                      <p className="text-xs text-neutral-500 font-mono">
-                        {file.mimeType} · {formatStorageSize(file.size)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs">
-                      <a
-                        href={`/api/files/${file.id}/download`}
-                        className="text-emerald-400 hover:underline"
-                      >
-                        Descargar
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStar(file)}
-                        className="text-neutral-300 hover:text-amber-300"
-                      >
-                        {file.isStarred ? "Quitar ★" : "Destacar ☆"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleDeleteFile(file.id, viewMode === "trash")
-                        }
-                        className="text-red-400 hover:underline"
-                      >
-                        {viewMode === "trash" ? "Eliminar" : "Papelera"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <p className="text-xs text-muted truncate">{item.helper}</p>
+            </div>
+
+            {item.accent && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-app">
+                <div
+                  style={{ width: `${usagePercent}%` }}
+                  className="h-full rounded-full bg-accent transition-all duration-300"
+                />
               </div>
             )}
-          </section>
-        </div>
-      )}
+          </Link>
+        ))}
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="lg:col-span-7 rounded-2xl border border-edge bg-surface p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">
+                Archivos recientes
+              </h2>
+              <p className="text-xs text-muted">
+                Últimos elementos activos en tu cuenta
+              </p>
+            </div>
+            <span className="font-mono text-xs text-muted">
+              {recentFiles.length} mostrados
+            </span>
+          </div>
+
+          {recentFiles.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-edge bg-app/50 px-4 py-8 text-center">
+              <p className="text-xs font-medium text-ink">
+                Sin archivos subidos todavía
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Los archivos que subas aparecerán aquí con su tamaño y tipo.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-edge">
+              {recentFiles.map((file) => (
+                <li
+                  key={file.id}
+                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs sm:text-sm font-medium text-ink">
+                      {file.filename}
+                    </p>
+                    <p className="truncate font-mono text-[11px] text-muted">
+                      {file.mimeType || "archivo"}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    {file.isStarred && (
+                      <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+                        Destacado
+                      </span>
+                    )}
+                    <span className="font-mono text-xs text-muted">
+                      {formatStorageSize(file.size)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="lg:col-span-5 rounded-2xl border border-edge bg-surface p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">
+                Carpetas y actividad
+              </h2>
+              <p className="text-xs text-muted">
+                Organización de carpetas y clips recientes
+              </p>
+            </div>
+            <Link
+              href="/settings"
+              className="text-xs font-medium text-accent hover:underline"
+            >
+              Sesiones
+            </Link>
+          </div>
+
+          {recentFolders.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-edge bg-app/50 px-4 py-5 text-center">
+              <p className="text-xs font-medium text-ink">
+                Sin carpetas creadas todavía
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Organiza tus fotos, documentos o respaldos por carpeta.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {recentFolders.map((folder) => (
+                <li
+                  key={folder.id}
+                  className="flex items-center justify-between rounded-xl border border-edge bg-app/60 px-3.5 py-2.5"
+                >
+                  <span className="truncate text-xs sm:text-sm font-medium text-ink">
+                    {folder.name}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted">
+                    Carpeta
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {recentClips.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                Últimos clips
+              </p>
+              <div className="space-y-1.5">
+                {recentClips.map((clip) => (
+                  <Link
+                    key={clip.id}
+                    href="/clipboard"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-edge bg-app/60 px-3 py-2 text-xs transition-colors hover:bg-surface-hover"
+                  >
+                    <span className="truncate text-ink">{clip.content}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-accent">
+                      {clip.type}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Link
+              href="/clipboard"
+              className="rounded-xl border border-edge bg-app/60 p-3 transition-colors hover:bg-surface-hover"
+            >
+              <p className="font-mono text-sm font-semibold text-ink">
+                {clipboardCount}
+              </p>
+              <p className="text-xs text-muted">Elementos en portapapeles</p>
+            </Link>
+
+            <Link
+              href="/contacts"
+              className="rounded-xl border border-edge bg-app/60 p-3 transition-colors hover:bg-surface-hover"
+            >
+              <p className="font-mono text-sm font-semibold text-ink">
+                {contactsCount}
+              </p>
+              <p className="text-xs text-muted">Contactos guardados</p>
+            </Link>
+          </div>
+        </section>
+      </div>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted">
+          Cargando panel estadístico...
+        </div>
+      }
+    >
+      <DashboardOverviewContent />
+    </Suspense>
   );
 }

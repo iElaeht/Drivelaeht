@@ -12,9 +12,14 @@ model User {
   username             String     @unique
   passwordHash         String
   avatarUrl            String?
+  bannerUrl            String?
+  bannerColor          String?
   status               UserStatus @default(OFFLINE)
+  statusText           String?
+  bio                  String?
   role                 Role       @default(USER)
   storageUsed          Float      @default(0.0)
+  storageQuota         Float      @default(5368709120)
   birthDate            DateTime?
   country              String?
   city                 String?

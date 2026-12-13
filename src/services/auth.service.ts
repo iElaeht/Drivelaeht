@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { ensureUserStorageDir } from "@/lib/storage";
+import {
+  deleteUserStorageDir,
+  ensureUserStorageDir,
+} from "@/lib/storage";
 import { validateEmailDomain } from "@/lib/email-domain";
 import {
   generateSessionToken,
@@ -23,6 +26,7 @@ const MAX_RESET_ATTEMPTS = 5;
 const RESET_LOCK_MINUTES = 10;
 const RESET_TTL_MINUTES = 10;
 const UNVERIFIED_CLEANUP_MINUTES = 30;
+const USERNAME_REGEX = /^[a-zA-Z0-9._-]{3,24}$/;
 const UNVERIFIED_RESET_MESSAGE =
   "Esta cuenta aún no tiene un correo verificado. Completa o crea tu registro para solicitar la recuperación.";
 
@@ -89,6 +93,20 @@ function getUnverifiedCutoffDate(now = new Date()): Date {
   return new Date(now.getTime() - UNVERIFIED_CLEANUP_MINUTES * 60 * 1000);
 }
 
+function isStrongPassword(password: string): boolean {
+  return (
+    password.length > 8 && /[A-Z]/.test(password) && /[0-9]/.test(password)
+  );
+}
+
+function safeDeleteUserStorage(email: string): void {
+  try {
+    deleteUserStorageDir(email);
+  } catch (error) {
+    console.error("[STORAGE_CLEANUP_ERROR]", { email, error });
+  }
+}
+
 export async function logActivity(
   userId: string | null,
   action: string,
@@ -108,17 +126,31 @@ export async function cleanupExpiredUnverifiedUsers(
   now = new Date()
 ): Promise<number> {
   const cutoff = getUnverifiedCutoffDate(now);
+  const whereClause = {
+    isEmailVerified: false,
+    updatedAt: { lt: cutoff },
+    OR: [
+      { twoFactorLockedUntil: null },
+      { twoFactorLockedUntil: { lte: now } },
+    ],
+  };
+
+  const expiredUsers = await prisma.user.findMany({
+    where: whereClause,
+    select: { id: true, email: true },
+  });
+
+  if (expiredUsers.length === 0) {
+    return 0;
+  }
 
   const deleted = await prisma.user.deleteMany({
-    where: {
-      isEmailVerified: false,
-      updatedAt: { lt: cutoff },
-      OR: [
-        { twoFactorLockedUntil: null },
-        { twoFactorLockedUntil: { lte: now } },
-      ],
-    },
+    where: { id: { in: expiredUsers.map((u) => u.id) } },
   });
+
+  for (const expiredUser of expiredUsers) {
+    safeDeleteUserStorage(expiredUser.email);
+  }
 
   return deleted.count;
 }
@@ -145,7 +177,8 @@ export async function registerUser(
   if (!domainCheck.valid) {
     throw new AuthFieldError(
       "email",
-      domainCheck.reason || "No pudimos verificar este correo. Revisa que esté bien escrito."
+      domainCheck.reason ||
+        "No pudimos verificar este correo. Revisa que esté bien escrito."
     );
   }
 
@@ -280,6 +313,10 @@ export async function registerUser(
       });
     });
 
+    for (const removed of otherUnverified) {
+      safeDeleteUserStorage(removed.email);
+    }
+
     await sendRegistrationCodeEmail(updatedUser.email, twoFactorCode);
     await logActivity(
       updatedUser.id,
@@ -312,6 +349,8 @@ export async function registerUser(
   const twoFactorCode = generateSixDigitCode();
   const twoFactorExpires = getTwoFactorExpirationDate();
 
+  const replacedUnverified = existingRecords.filter((r) => !r.isEmailVerified);
+
   const user = await prisma.$transaction(async (tx) => {
     const concurrentConflict = await tx.user.findFirst({
       where: {
@@ -333,10 +372,10 @@ export async function registerUser(
       throw new AuthFieldError("username", "El usuario ya existe");
     }
 
-    if (existingRecords.length > 0) {
+    if (replacedUnverified.length > 0) {
       await tx.user.deleteMany({
         where: {
-          id: { in: existingRecords.map((r) => r.id) },
+          id: { in: replacedUnverified.map((r) => r.id) },
           isEmailVerified: false,
         },
       });
@@ -363,6 +402,10 @@ export async function registerUser(
       },
     });
   });
+
+  for (const removed of replacedUnverified) {
+    safeDeleteUserStorage(removed.email);
+  }
 
   ensureUserStorageDir(user.email);
   await sendRegistrationCodeEmail(user.email, twoFactorCode);
@@ -575,6 +618,7 @@ export async function cancelTwoFactorVerification(
     where: { email: normalizedEmail },
     select: {
       id: true,
+      email: true,
       isEmailVerified: true,
       twoFactorAttempts: true,
       twoFactorLockedUntil: true,
@@ -596,6 +640,7 @@ export async function cancelTwoFactorVerification(
     await prisma.user.delete({
       where: { id: user.id },
     });
+    safeDeleteUserStorage(user.email);
     return;
   }
 
@@ -840,6 +885,21 @@ export async function completePasswordReset(
   },
   meta: RequestMeta = {}
 ) {
+  if (!isStrongPassword(input.newPassword)) {
+    throw new AuthFieldError(
+      "password",
+      "La contraseña debe tener más de 8 caracteres, una mayúscula y un número."
+    );
+  }
+
+  const trimmedUsername = input.newUsername?.trim();
+  if (trimmedUsername !== undefined && !USERNAME_REGEX.test(trimmedUsername)) {
+    throw new AuthFieldError(
+      "username",
+      "Usuario no válido (3 a 24 caracteres: letras, números, punto, guion o guion bajo)."
+    );
+  }
+
   const verified = await verifyPasswordResetCode(
     input.email,
     input.code,
@@ -874,7 +934,6 @@ export async function completePasswordReset(
       throw new Error("Invalid or expired recovery code");
     }
 
-    const trimmedUsername = input.newUsername?.trim();
     let finalUsername = user.username;
 
     if (trimmedUsername && trimmedUsername !== user.username) {
@@ -946,6 +1005,7 @@ export async function sendUsernameReminder(
       email: true,
       username: true,
       isEmailVerified: true,
+      resetLockedUntil: true,
     },
   });
 
@@ -954,7 +1014,36 @@ export async function sendUsernameReminder(
     return;
   }
 
-  await sendAccountReminderEmail(user.email, user.username);
+  const now = new Date();
+  if (user.resetLockedUntil && user.resetLockedUntil > now) {
+    await logActivity(user.id, "AUTH_USERNAME_REMINDER_LOCKED", meta);
+    throw new AccountLockedError(
+      user.resetLockedUntil,
+      "Password reset is temporarily locked due to failed attempts"
+    );
+  }
+
+  const hadExpiredLock = Boolean(
+    user.resetLockedUntil && user.resetLockedUntil <= now
+  );
+  const resetCode = generateSixDigitCode();
+  const resetExpires = getPasswordResetExpirationDate();
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      resetCode,
+      resetExpires,
+      ...(hadExpiredLock
+        ? {
+            resetAttempts: 0,
+            resetLockedUntil: null,
+          }
+        : {}),
+    },
+  });
+
+  await sendAccountReminderEmail(user.email, user.username, resetCode);
   await logActivity(user.id, "AUTH_USERNAME_REMINDER_SENT", meta);
 }
 

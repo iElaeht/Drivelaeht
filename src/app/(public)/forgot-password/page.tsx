@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -9,10 +10,16 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 type RecoveryStep = "request" | "verify" | "reset" | "completed";
 type RequestMode = "email" | "username";
+type UsernameAvailability =
+  | "unchanged"
+  | "invalid"
+  | "checking"
+  | "available"
+  | "taken";
 
 interface FieldFeedbackProps {
   message: string;
@@ -104,7 +111,9 @@ function FieldFeedback({
         exiting ? "opacity-0 -translate-y-0.5" : "opacity-100 translate-y-0"
       }`}
     >
-      <p className={`text-xs ${textClass} flex items-start gap-1.5 leading-relaxed`}>
+      <p
+        className={`text-xs ${textClass} flex items-start gap-1.5 leading-relaxed`}
+      >
         <span aria-hidden="true">•</span>
         <span>{message}</span>
       </p>
@@ -271,8 +280,10 @@ function formatCountdown(seconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryInitRef = useRef(false);
 
   const [step, setStep] = useState<RecoveryStep>("request");
   const [requestMode, setRequestMode] = useState<RequestMode>("email");
@@ -282,6 +293,8 @@ export default function ForgotPasswordPage() {
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [currentUsername, setCurrentUsername] = useState("");
   const [newUsername, setNewUsername] = useState("");
+  const [usernameStatus, setUsernameStatus] =
+    useState<UsernameAvailability>("unchanged");
 
   const [codeDigits, setCodeDigits] = useState<string[]>([
     "",
@@ -336,7 +349,33 @@ export default function ForgotPasswordPage() {
   const isLocked = lockSecondsRemaining > 0;
 
   useEffect(() => {
+    if (queryInitRef.current) return;
+    queryInitRef.current = true;
+
+    const queryEmail = searchParams.get("email")?.trim().toLowerCase() || "";
+    const queryStep = searchParams.get("step")?.trim().toLowerCase() || "";
+
+    if (queryEmail && EMAIL_REGEX.test(queryEmail)) {
+      setEmailInput(queryEmail);
+      if (queryStep === "verify") {
+        setVerifiedEmail(queryEmail);
+        setStep("verify");
+        setResendCooldown(RESEND_COOLDOWN_SECONDS);
+        setStatusNotice({
+          message:
+            "Ingresa el código de 6 dígitos que enviamos en tu recordatorio de cuenta.",
+          tone: "info",
+        });
+        setFeedbackTick((prev) => prev + 1);
+      }
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     document.title = STEP_PAGE_TITLES[step];
+    if (step !== "verify" && window.location.search) {
+      window.history.replaceState(null, "", "/forgot-password");
+    }
   }, [step]);
 
   useEffect(() => {
@@ -353,6 +392,55 @@ export default function ForgotPasswordPage() {
       root.classList.toggle("dark", restore !== "light");
     };
   }, []);
+
+  useEffect(() => {
+    if (step !== "reset") return;
+
+    const trimmed = newUsername.trim();
+    if (!trimmed || !USERNAME_REGEX.test(trimmed)) {
+      setUsernameStatus("invalid");
+      return;
+    }
+
+    if (trimmed === currentUsername) {
+      setUsernameStatus("unchanged");
+      return;
+    }
+
+    setUsernameStatus("checking");
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          username: trimmed,
+          excludeEmail: verifiedEmail,
+        });
+        const response = await fetch(
+          `/api/auth/check-username?${params.toString()}`,
+          { signal: controller.signal }
+        );
+        const data = (await response.json().catch(() => ({}))) as {
+          available?: boolean;
+        };
+
+        if (!response.ok) {
+          setUsernameStatus("invalid");
+          return;
+        }
+
+        setUsernameStatus(data.available ? "available" : "taken");
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") {
+          setUsernameStatus("unchanged");
+        }
+      }
+    }, 350);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [step, newUsername, currentUsername, verifiedEmail]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -679,6 +767,7 @@ export default function ForgotPasswordPage() {
       setVerifiedCode(codeValue);
       setCurrentUsername(resolvedUsername);
       setNewUsername(resolvedUsername);
+      setUsernameStatus("unchanged");
       setRemainingAttempts(null);
       setSubmitting(false);
       setStep("reset");
@@ -736,7 +825,7 @@ export default function ForgotPasswordPage() {
 
   async function handleResetSubmit(event: FormEvent) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || usernameStatus === "checking") return;
     clearFeedback();
 
     const trimmedUsername = newUsername.trim();
@@ -744,6 +833,11 @@ export default function ForgotPasswordPage() {
       triggerFieldError(
         "Usuario no válido (3 a 24 caracteres: letras, números, punto, guion o guion bajo)."
       );
+      return;
+    }
+
+    if (usernameStatus === "taken") {
+      triggerFieldError("Usuario ya existe. Elige otro para continuar.");
       return;
     }
 
@@ -789,9 +883,9 @@ export default function ForgotPasswordPage() {
         }
 
         if (response.status === 409 || data.field === "username") {
+          setUsernameStatus("taken");
           triggerFieldError(
-            data.error ||
-              "Este nombre de usuario ya está en uso. Elige otro para continuar."
+            data.error || "Usuario ya existe. Elige otro para continuar."
           );
           setSubmitting(false);
           return;
@@ -1060,8 +1154,9 @@ export default function ForgotPasswordPage() {
                     />
                   )}
                   <p className="text-[11px] text-muted pt-0.5">
-                    Por seguridad, enviaremos un recordatorio con tus datos al
-                    correo verificado vinculado a este usuario.
+                    Enviaremos al correo vinculado tus datos de acceso, un
+                    código de 6 dígitos y un enlace directo para cambiar tu
+                    contraseña.
                   </p>
                 </div>
               )}
@@ -1080,7 +1175,7 @@ export default function ForgotPasswordPage() {
                   ? "Procesando..."
                   : requestMode === "email"
                     ? "Enviar código de 6 dígitos"
-                    : "Enviar recordatorio al correo"}
+                    : "Enviar recordatorio y código"}
               </button>
             </form>
 
@@ -1220,13 +1315,66 @@ export default function ForgotPasswordPage() {
                     setFieldAction(null);
                   }
                 }}
-                aria-invalid={Boolean(fieldError)}
+                aria-invalid={Boolean(
+                  fieldError ||
+                    usernameStatus === "taken" ||
+                    usernameStatus === "invalid"
+                )}
                 className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
-                  fieldError
+                  fieldError ||
+                  usernameStatus === "taken" ||
+                  usernameStatus === "invalid"
                     ? "border-rose-400 focus:border-rose-400"
-                    : "border-edge focus:border-accent"
+                    : usernameStatus === "available"
+                      ? "border-emerald-400/70 focus:border-emerald-400"
+                      : "border-edge focus:border-accent"
                 }`}
               />
+
+              {usernameStatus === "checking" && (
+                <p className="text-xs text-muted flex items-center gap-1.5">
+                  <span aria-hidden="true">•</span>
+                  <span>Verificando disponibilidad...</span>
+                </p>
+              )}
+
+              {usernameStatus === "available" && !fieldError && (
+                <p className="text-xs text-emerald-300 flex items-center gap-1.5 font-medium">
+                  <span aria-hidden="true">✓</span>
+                  <span>Usuario está listo y disponible</span>
+                </p>
+              )}
+
+              {usernameStatus === "taken" && !fieldError && (
+                <p
+                  role="alert"
+                  className="text-xs text-rose-300 flex items-center gap-1.5 font-medium"
+                >
+                  <span aria-hidden="true">•</span>
+                  <span>Usuario ya existe, elige otro</span>
+                </p>
+              )}
+
+              {usernameStatus === "invalid" && !fieldError && (
+                <p
+                  role="alert"
+                  className="text-xs text-rose-300 flex items-center gap-1.5"
+                >
+                  <span aria-hidden="true">•</span>
+                  <span>
+                    Usa de 3 a 24 caracteres (letras, números, punto, guion o
+                    guion bajo).
+                  </span>
+                </p>
+              )}
+
+              {usernameStatus === "unchanged" && !fieldError && (
+                <p className="text-[11px] text-muted">
+                  Se mantendrá tu usuario actual ({currentUsername}), o puedes
+                  escribir uno nuevo.
+                </p>
+              )}
+
               {fieldError && (
                 <FieldFeedback
                   key={`reset-user-${feedbackTick}`}
@@ -1235,10 +1383,6 @@ export default function ForgotPasswordPage() {
                   onDismiss={() => setFieldError(null)}
                 />
               )}
-              <p className="text-[11px] text-muted">
-                Si habías olvidado cómo estaba escrito, aquí puedes verlo o
-                actualizarlo.
-              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -1469,7 +1613,14 @@ export default function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={submitting || !newPassword || !confirmPassword}
+              disabled={
+                submitting ||
+                !newPassword ||
+                !confirmPassword ||
+                usernameStatus === "checking" ||
+                usernameStatus === "taken" ||
+                usernameStatus === "invalid"
+              }
               className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? "Guardando cambios..." : "Actualizar credenciales"}
@@ -1485,7 +1636,9 @@ export default function ForgotPasswordPage() {
               </p>
               <p className="text-muted">
                 Usuario:{" "}
-                <span className="font-semibold text-ink">{currentUsername}</span>
+                <span className="font-semibold text-ink">
+                  {currentUsername}
+                </span>
               </p>
               <p className="text-muted">
                 Correo:{" "}
@@ -1516,5 +1669,24 @@ export default function ForgotPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          data-theme="catppuccin"
+          className="dark min-h-screen bg-app text-ink flex items-center justify-center px-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-edge bg-surface p-8 text-center text-sm text-muted shadow-xl">
+            Cargando recuperación de acceso...
+          </div>
+        </div>
+      }
+    >
+      <ForgotPasswordContent />
+    </Suspense>
   );
 }

@@ -15,7 +15,15 @@ const SMTP_SECURE = process.env.SMTP_SECURE
 const SMTP_USER = process.env.SMTP_USER || "";
 const SMTP_PASS = process.env.SMTP_PASS || "";
 const MAIL_FROM =
-  process.env.MAIL_FROM || (SMTP_USER ? `Drivelaeht <${SMTP_USER}>` : "Drivelaeht <noreply@drivelaeht.local>");
+  process.env.MAIL_FROM ||
+  (SMTP_USER
+    ? `Drivelaeht <${SMTP_USER}>`
+    : "Drivelaeht <noreply@drivelaeht.local>");
+const APP_BASE_URL = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.APP_URL ||
+  "http://localhost:3000"
+).replace(/\/+$/, "");
 
 function isSmtpConfigured(): boolean {
   return Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
@@ -33,7 +41,11 @@ const transporter = isSmtpConfigured()
     })
   : null;
 
-function buildEmailLayout(title: string, subtitle: string, bodyHtml: string): string {
+function buildEmailLayout(
+  title: string,
+  subtitle: string,
+  bodyHtml: string
+): string {
   return `
     <div style="background-color:#11111b;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#cdd6f4;">
       <div style="max-width:480px;margin:0 auto;background-color:#1e1e2e;border:1px solid #313244;border-radius:16px;padding:28px;">
@@ -133,8 +145,13 @@ export async function sendPasswordResetCodeEmail(
 
 export async function sendAccountReminderEmail(
   email: string,
-  username: string
+  username: string,
+  code: string
 ): Promise<void> {
+  const recoveryUrl = `${APP_BASE_URL}/forgot-password?email=${encodeURIComponent(
+    email
+  )}&step=verify`;
+
   const html = buildEmailLayout(
     "Recordatorio de credenciales",
     "Recibimos una solicitud para recordar los datos asociados a tu cuenta en Drivelaeht.",
@@ -143,16 +160,32 @@ export async function sendAccountReminderEmail(
         <p style="margin:0 0 8px;"><strong>Usuario:</strong> ${username}</p>
         <p style="margin:0;"><strong>Correo asociado:</strong> ${email}</p>
       </div>
-      <p style="margin:0;font-size:12px;color:#a6adc8;text-align:center;">
-        Ya puedes iniciar sesión o solicitar un código de recuperación de contraseña con estos datos.
+      <p style="margin:0 0 10px;font-size:12px;color:#a6adc8;text-align:center;">
+        Si también necesitas restablecer tu contraseña, usa este código de seguridad:
+      </p>
+      <div style="background-color:#11111b;border:1px solid #45475a;border-radius:12px;padding:16px;text-align:center;margin:0 0 18px;">
+        <span style="font-size:28px;font-weight:700;letter-spacing:8px;color:#cba6f7;font-family:monospace;">
+          ${code}
+        </span>
+      </div>
+      <div style="text-align:center;margin:20px 0 14px;">
+        <a
+          href="${recoveryUrl}"
+          style="display:inline-block;padding:12px 22px;border-radius:10px;background-color:#cba6f7;color:#11111b;font-size:13px;font-weight:700;text-decoration:none;"
+        >
+          Restablecer contraseña ahora
+        </a>
+      </div>
+      <p style="margin:0;font-size:11px;color:#a6adc8;text-align:center;">
+        Este código expira en <strong>10 minutos</strong>. Si ya recuerdas tu contraseña, puedes iniciar sesión directamente con tu correo asociado.
       </p>
     `
   );
 
   await deliverEmail({
     to: email,
-    subject: "Recordatorio de cuenta - Drivelaeht",
+    subject: "Recordatorio de cuenta y código de recuperación - Drivelaeht",
     html,
-    text: `Recordatorio de cuenta en Drivelaeht — Usuario: ${username} | Correo: ${email}`,
+    text: `Recordatorio de cuenta en Drivelaeht — Usuario: ${username} | Correo: ${email}. Código de recuperación: ${code} (expira en 10 minutos). Enlace directo: ${recoveryUrl}`,
   });
 }

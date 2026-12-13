@@ -510,7 +510,7 @@ export default function LoginPage() {
                   setErrors((prev) => ({ ...prev, email: undefined }));
                 }
               }}
-              placeholder="correo@ejemplo.com"
+              placeholder="correo@gmail.com"
               aria-invalid={Boolean(errors.email)}
               className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors disabled:opacity-60 ${
                 errors.email
