@@ -8,14 +8,19 @@ import { ProfileCard, type SidebarUser } from "@/components/profile/ProfileCard"
 interface NavItem {
   href: string;
   label: string;
-  icon: "dashboard" | "clipboard" | "contacts";
+  icon: "dashboard" | "folders" | "clipboard" | "contacts";
 }
 
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/dashboard",
-    label: "Archivos y Carpetas",
+    label: "Dashboard",
     icon: "dashboard",
+  },
+  {
+    href: "/folders",
+    label: "Archivos y Carpetas",
+    icon: "folders",
   },
   {
     href: "/clipboard",
@@ -40,6 +45,12 @@ function NavIcon({ icon }: { icon: NavItem["icon"] }) {
           <rect x="3" y="16" width="7" height="5" rx="1.5" />
         </svg>
       );
+    case "folders":
+      return (
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+        </svg>
+      );
     case "clipboard":
       return (
         <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -52,7 +63,7 @@ function NavIcon({ icon }: { icon: NavItem["icon"] }) {
         <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M22 21v-2a4 2 0 0 0-3-3.87" />
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
       );
@@ -107,7 +118,9 @@ export function Sidebar({ user }: { user: SidebarUser }) {
               onClick={closeDrawer}
               title={isCollapsedView ? item.label : undefined}
               className={`flex items-center ${
-                isCollapsedView ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2.5"
+                isCollapsedView
+                  ? "justify-center px-2 py-2.5"
+                  : "gap-3 px-3 py-2.5"
               } rounded-xl text-xs font-medium transition-colors ${
                 active
                   ? "bg-accent-soft font-semibold text-accent"
@@ -136,7 +149,7 @@ export function Sidebar({ user }: { user: SidebarUser }) {
         collapsed ? "Expandir barra lateral" : "Comprimir barra lateral"
       }
       title={collapsed ? "Expandir" : "Comprimir"}
-      className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-muted transition-colors hover:text-ink"
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
     >
       <svg
         className={`h-4 w-4 transition-transform duration-200 ${
@@ -176,12 +189,12 @@ export function Sidebar({ user }: { user: SidebarUser }) {
       <aside
         onClick={handleDesktopAsideClick}
         className={`hidden lg:block shrink-0 transition-all duration-200 ${
-          collapsed ? "w-20 cursor-pointer" : "w-64"
+          collapsed ? "w-[5.5rem] cursor-pointer" : "w-64"
         }`}
       >
         <div
           className={`sticky top-0 flex h-screen flex-col justify-between border-r border-edge bg-surface p-3.5 transition-all duration-200 ${
-            collapsed ? "w-20" : "w-64"
+            collapsed ? "w-[5.5rem]" : "w-64"
           }`}
         >
           <div className="space-y-6">

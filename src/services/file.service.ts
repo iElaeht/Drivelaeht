@@ -45,6 +45,35 @@ async function getFolderPathSegments(
   return segments;
 }
 
+async function assertNoDuplicateFilenameInFolder(
+  userId: string,
+  folderId: string | null,
+  candidateFilename: string,
+  excludeFileId?: string
+): Promise<void> {
+  const normalizedTarget = sanitizeFileName(candidateFilename).toUpperCase();
+
+  const existingFiles = await prisma.file.findMany({
+    where: {
+      userId,
+      folderId,
+      deletedAt: null,
+      ...(excludeFileId ? { id: { not: excludeFileId } } : {}),
+    },
+    select: { filename: true },
+  });
+
+  const hasConflict = existingFiles.some(
+    (item) => sanitizeFileName(item.filename).toUpperCase() === normalizedTarget
+  );
+
+  if (hasConflict) {
+    throw new Error(
+      `Ya existe un archivo con el nombre "${sanitizeFileName(candidateFilename)}" en esta carpeta.`
+    );
+  }
+}
+
 export async function listUserFiles(
   userId: string,
   options: {
@@ -92,9 +121,11 @@ export async function uploadUserFile(
   },
   meta: RequestMeta = {}
 ) {
-  if (input.folderId) {
+  const targetFolderId = input.folderId ?? null;
+
+  if (targetFolderId) {
     const folder = await prisma.folder.findFirst({
-      where: { id: input.folderId, userId, deletedAt: null },
+      where: { id: targetFolderId, userId, deletedAt: null },
       select: { id: true },
     });
 
@@ -103,8 +134,15 @@ export async function uploadUserFile(
     }
   }
 
-  const folderSegments = input.folderId
-    ? await getFolderPathSegments(userId, input.folderId)
+  const cleanFilename = sanitizeFileName(input.filename);
+  await assertNoDuplicateFilenameInFolder(
+    userId,
+    targetFolderId,
+    cleanFilename
+  );
+
+  const folderSegments = targetFolderId
+    ? await getFolderPathSegments(userId, targetFolderId)
     : [];
 
   const targetDir =
@@ -112,7 +150,7 @@ export async function uploadUserFile(
       ? ensurePhysicalUserFolder(userEmail, folderSegments)
       : ensureUserStorageDir(userEmail);
 
-  const storedName = buildStoredFileName(input.filename);
+  const storedName = buildStoredFileName(cleanFilename);
   const absoluteFilePath = path.resolve(
     /*turbopackIgnore: true*/ targetDir,
     storedName
@@ -127,8 +165,8 @@ export async function uploadUserFile(
     const fileRecord = await tx.file.create({
       data: {
         userId,
-        folderId: input.folderId ?? null,
-        filename: sanitizeFileName(input.filename),
+        folderId: targetFolderId,
+        filename: cleanFilename,
         storedName,
         mimeType: input.mimeType || "application/octet-stream",
         size: fileSize,
@@ -196,15 +234,35 @@ export async function updateUserFile(
     throw new Error("File not found");
   }
 
-  if (input.folderId !== undefined && input.folderId !== null) {
+  const nextFolderId =
+    input.folderId !== undefined ? input.folderId : existing.folderId;
+
+  if (nextFolderId !== null) {
     const folder = await prisma.folder.findFirst({
-      where: { id: input.folderId, userId, deletedAt: null },
+      where: { id: nextFolderId, userId, deletedAt: null },
       select: { id: true },
     });
 
     if (!folder) {
       throw new Error("Target folder not found");
     }
+  }
+
+  const nextCleanFilename =
+    input.filename !== undefined
+      ? sanitizeFileName(input.filename)
+      : existing.filename;
+
+  if (
+    input.filename !== undefined ||
+    (input.folderId !== undefined && input.folderId !== existing.folderId)
+  ) {
+    await assertNoDuplicateFilenameInFolder(
+      userId,
+      nextFolderId,
+      nextCleanFilename,
+      fileId
+    );
   }
 
   let nextStoragePath = existing.path;
@@ -215,8 +273,8 @@ export async function updateUserFile(
     existing.user?.email
   ) {
     const currentAbsPath = resolveStorageRelativePath(existing.path);
-    const destSegments = input.folderId
-      ? await getFolderPathSegments(userId, input.folderId)
+    const destSegments = nextFolderId
+      ? await getFolderPathSegments(userId, nextFolderId)
       : [];
 
     const destDir =
@@ -239,7 +297,10 @@ export async function updateUserFile(
       );
       nextStoragePath = toRelativeStoragePath(
         existing.user.email,
-        path.resolve(/*turbopackIgnore: true*/ resolvedCheck, existing.storedName)
+        path.resolve(
+          /*turbopackIgnore: true*/ resolvedCheck,
+          existing.storedName
+        )
       );
     }
   }
@@ -247,9 +308,7 @@ export async function updateUserFile(
   const updated = await prisma.file.update({
     where: { id: fileId },
     data: {
-      ...(input.filename !== undefined
-        ? { filename: sanitizeFileName(input.filename) }
-        : {}),
+      ...(input.filename !== undefined ? { filename: nextCleanFilename } : {}),
       ...(input.folderId !== undefined ? { folderId: input.folderId } : {}),
       ...(nextStoragePath !== existing.path ? { path: nextStoragePath } : {}),
       ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),

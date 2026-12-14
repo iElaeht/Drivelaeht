@@ -26,8 +26,23 @@ export async function PATCH(
     }
 
     const { id } = await context.params;
-    const body = await req.json();
-    const parsed = updateFileSchema.safeParse(body);
+    const rawBody = await req.json().catch(() => null);
+
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json(
+        { error: "Invalid JSON body" },
+        { status: 400 }
+      );
+    }
+
+    const normalizedPayload = {
+      ...(rawBody as Record<string, unknown>),
+      ...(typeof (rawBody as { filename?: unknown }).filename === "string"
+        ? { filename: (rawBody as { filename: string }).filename.trim() }
+        : {}),
+    };
+
+    const parsed = updateFileSchema.safeParse(normalizedPayload);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -53,6 +68,10 @@ export async function PATCH(
 
     if (message.includes("not found")) {
       return NextResponse.json({ error: message }, { status: 404 });
+    }
+
+    if (message.includes("Ya existe un archivo")) {
+      return NextResponse.json({ error: message }, { status: 409 });
     }
 
     return NextResponse.json({ error: message }, { status: 400 });

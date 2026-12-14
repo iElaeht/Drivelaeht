@@ -170,9 +170,9 @@ export function deleteUserProfileMediaByUrl(
 }
 
 export function buildStoredFileName(originalName: string): string {
-  const safeName = sanitizeFileName(originalName);
+  const safeUpperName = sanitizeFileName(originalName).toUpperCase();
   const id = crypto.randomUUID();
-  return `${id}-${safeName}`;
+  return `${id}-${safeUpperName}`;
 }
 
 export function toRelativeStoragePath(
