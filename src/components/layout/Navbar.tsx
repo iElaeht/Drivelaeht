@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/session";
-import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { NavbarShell } from "@/components/layout/NavbarShell";
 
 const CTA_LINK_CLASS =

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { ScrollActivity } from "@/components/shared/ScrollActivity";
+import { ScrollActivity } from "@/components/common/ScrollActivity";
 
 export const metadata: Metadata = {
   title: "Drivelaeht",

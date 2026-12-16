@@ -16,7 +16,7 @@ import {
   THEME_OPTIONS,
   ThemeIcon,
   type ThemeId,
-} from "@/components/shared/ThemeToggle";
+} from "@/components/common/ThemeToggle";
 import { ProfileEditModal } from "@/components/profile/ProfileEditModal";
 
 export type UserPresenceStatus =

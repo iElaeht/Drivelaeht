@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatStorageSize } from "@/lib/format";
 import type { ExplorerFile } from "../components/FoldersExplorer";
 import type { ExplorerViewMode } from "../folders/FoldersSection";
-import { ExplorerPagination } from "../ExplorerPagination";
+import { ExplorerPagination } from "../components/ExplorerPagination";
 import {
   FilesFiltersBar,
   type FileSortDirection,

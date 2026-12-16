@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { ScrollReveal } from "@/components/shared/ScrollReveal";
-import { BottomUp } from "@/components/shared/BottomUp";
+import { ScrollReveal } from "@/components/common/ScrollReveal";
+import { BottomUp } from "@/components/common/BottomUp";
 
 export const metadata: Metadata = {
   title: "DriveElaeht | Oficial Web",
