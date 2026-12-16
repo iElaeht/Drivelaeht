@@ -867,41 +867,41 @@ export function ProfileCard({
                   </button>
 
                   {activeSubmenu === "theme" && (
-                    <div
-                      onMouseEnter={() => openSubmenu("theme")}
-                      onMouseLeave={scheduleCloseSubmenu}
-                      className="mt-1 sm:mt-0 sm:absolute sm:left-full sm:bottom-0 sm:pl-2 z-50 w-full sm:w-52"
-                    >
-                      <div className="rounded-xl border border-edge bg-surface p-1.5 shadow-xl space-y-0.5">
-                        {THEME_OPTIONS.map((opt) => {
-                          const active = opt.id === currentTheme;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleSelectTheme(opt.id)}
-                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                                active
-                                  ? "bg-accent-soft font-semibold text-accent"
-                                  : "text-ink hover:bg-surface-hover"
-                              }`}
-                            >
-                              <span className="flex items-center gap-2.5 min-w-0">
-                                <ThemeIcon
-                                  id={opt.id}
-                                  color={opt.iconColor}
-                                />
-                                <span className="truncate">{opt.label}</span>
-                              </span>
-                              {active && (
-                                <span className="text-accent font-bold">✓</span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+  <div
+    onMouseEnter={() => openSubmenu("theme")}
+    onMouseLeave={scheduleCloseSubmenu}
+    className="mt-1 sm:mt-0 sm:absolute sm:left-full sm:bottom-0 sm:pl-2 z-50 w-full sm:w-52"
+  >
+    <div className="max-h-72 overflow-y-auto rounded-xl border border-edge bg-surface p-1.5 shadow-xl space-y-0.5">
+      {THEME_OPTIONS.map((opt) => {
+        const active = opt.id === currentTheme;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => handleSelectTheme(opt.id)}
+            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+              active
+                ? "bg-accent-soft font-semibold text-accent"
+                : "text-ink hover:bg-surface-hover"
+            }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ThemeIcon
+                id={opt.id}
+                color={opt.iconColor}
+              />
+              <span className="truncate">{opt.label}</span>
+            </span>
+            {active && (
+              <span className="text-accent font-bold">✓</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  </div>
+)}
                 </div>
 
                 <div className="border-t border-edge my-1" />

@@ -2,58 +2,79 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { Sidebar } from "@/components/layout/Sidebar";
+import { ProtectedShell } from "@/components/layout/ProtectedShell";
 
-async function ProtectedShell({ children }: { children: React.ReactNode }) {
+async function ProtectedLayoutLoader({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const sessionUser = await getCurrentUser();
 
   if (!sessionUser) {
     redirect("/login");
   }
 
-  const profile = await prisma.user.findUnique({
-    where: { id: sessionUser.id },
-    select: {
-      username: true,
-      email: true,
-      role: true,
-      status: true,
-      statusText: true,
-      bio: true,
-      avatarUrl: true,
-      bannerUrl: true,
-      bannerColor: true,
-      storageUsed: true,
-      storageQuota: true,
-      createdAt: true,
-    },
-  });
+  const [profile, storageAggregate] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: sessionUser.id },
+      select: {
+        username: true,
+        email: true,
+        role: true,
+        status: true,
+        statusText: true,
+        bio: true,
+        avatarUrl: true,
+        bannerUrl: true,
+        bannerColor: true,
+        storageUsed: true,
+        storageQuota: true,
+        createdAt: true,
+      },
+    }),
+    prisma.user.aggregate({
+      _sum: {
+        storageUsed: true,
+      },
+    }),
+  ]);
 
   if (!profile) {
     redirect("/login");
   }
 
-  return (
-    <div className="min-h-screen bg-app text-ink flex flex-col lg:flex-row transition-colors duration-200">
-      <Sidebar
-        user={{
-          username: profile.username,
-          email: profile.email,
-          role: profile.role,
-          status: profile.status,
-          statusText: profile.statusText,
-          bio: profile.bio,
-          avatarUrl: profile.avatarUrl,
-          bannerUrl: profile.bannerUrl,
-          bannerColor: profile.bannerColor,
-          storageUsed: profile.storageUsed,
-          storageQuota: profile.storageQuota,
-          createdAt: profile.createdAt.toISOString(),
-        }}
-      />
+  const rawSum = storageAggregate._sum.storageUsed;
+  const numericSum =
+    typeof rawSum === "bigint" ? Number(rawSum) : Number(rawSum ?? 0);
+  const fallbackUserBytes = Number(profile.storageUsed ?? 0);
+  const systemUsedBytes =
+    Number.isFinite(numericSum) && numericSum > 0
+      ? numericSum
+      : Number.isFinite(fallbackUserBytes) && fallbackUserBytes > 0
+        ? fallbackUserBytes
+        : 0;
 
-      <main className="flex-1 min-w-0">{children}</main>
-    </div>
+  return (
+    <ProtectedShell
+      user={{
+        username: profile.username,
+        email: profile.email,
+        role: profile.role,
+        status: profile.status,
+        statusText: profile.statusText,
+        bio: profile.bio,
+        avatarUrl: profile.avatarUrl,
+        bannerUrl: profile.bannerUrl,
+        bannerColor: profile.bannerColor,
+        storageUsed: profile.storageUsed,
+        storageQuota: profile.storageQuota,
+        createdAt: profile.createdAt.toISOString(),
+      }}
+      systemUsedBytes={systemUsedBytes}
+    >
+      {children}
+    </ProtectedShell>
   );
 }
 
@@ -70,7 +91,7 @@ export default function ProtectedLayout({
         </div>
       }
     >
-      <ProtectedShell>{children}</ProtectedShell>
+      <ProtectedLayoutLoader>{children}</ProtectedLayoutLoader>
     </Suspense>
   );
 }

@@ -1,12 +1,12 @@
 /* ==========================================================================
-   1. TAILWIND & VARIANTES
+1. TAILWIND & VARIANTES
    ========================================================================== */
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   2. PALETAS Y VARIABLES SEMÁNTICAS (DUOTONE)
+2. PALETAS Y VARIABLES SEMÁNTICAS (DUOTONE)
    ========================================================================== */
 :root,
 [data-theme="light"] {
@@ -17,13 +17,30 @@
   --text-ink: #171717;
   --text-muted: #52525b;
   --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-fg: #052e16;
+  --accent-hover: #059669;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(16, 185, 129, 0.14);
   --accent-secondary: #0284c7;
   --accent-secondary-soft: rgba(2, 132, 199, 0.12);
   --scrollbar-thumb: rgba(2, 132, 199, 0.52);
   --scrollbar-hover: #0284c7;
+}
+
+[data-theme="paper"] {
+  --bg-app: #f4f1ea;
+  --bg-surface: #fbf9f5;
+  --bg-surface-hover: #efece4;
+  --border-edge: #e2ddd2;
+  --text-ink: #1c1917;
+  --text-muted: #57534e;
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(13, 148, 136, 0.14);
+  --accent-secondary: #2563eb;
+  --accent-secondary-soft: rgba(37, 99, 235, 0.12);
+  --scrollbar-thumb: rgba(37, 99, 235, 0.45);
+  --scrollbar-hover: #2563eb;
 }
 
 [data-theme="dark"] {
@@ -94,8 +111,76 @@
   --scrollbar-hover: #f5c2e7;
 }
 
+[data-theme="nord"] {
+  --bg-app: #2e3440;
+  --bg-surface: #3b4252;
+  --bg-surface-hover: #434c5e;
+  --border-edge: #4c566a;
+  --text-ink: #eceff4;
+  --text-muted: #d8dee9;
+  --accent: #88c0d0;
+  --accent-hover: #8fbcbb;
+  --accent-fg: #2e3440;
+  --accent-soft: rgba(136, 192, 208, 0.18);
+  --accent-secondary: #81a1c1;
+  --accent-secondary-soft: rgba(129, 161, 193, 0.16);
+  --scrollbar-thumb: rgba(136, 192, 208, 0.5);
+  --scrollbar-hover: #88c0d0;
+}
+
+[data-theme="tokyo-night"] {
+  --bg-app: #1a1b26;
+  --bg-surface: #24283b;
+  --bg-surface-hover: #292e42;
+  --border-edge: #3b4261;
+  --text-ink: #c0caf5;
+  --text-muted: #9aa5ce;
+  --accent: #7aa2f7;
+  --accent-hover: #89b4fa;
+  --accent-fg: #1a1b26;
+  --accent-soft: rgba(122, 162, 247, 0.18);
+  --accent-secondary: #7dcfff;
+  --accent-secondary-soft: rgba(125, 207, 255, 0.16);
+  --scrollbar-thumb: rgba(122, 162, 247, 0.5);
+  --scrollbar-hover: #7dcfff;
+}
+
+[data-theme="dracula"] {
+  --bg-app: #282a36;
+  --bg-surface: #343746;
+  --bg-surface-hover: #44475a;
+  --border-edge: #44475a;
+  --text-ink: #f8f8f2;
+  --text-muted: #b6b8d6;
+  --accent: #bd93f9;
+  --accent-hover: #caa8fc;
+  --accent-fg: #282a36;
+  --accent-soft: rgba(189, 147, 249, 0.18);
+  --accent-secondary: #ff79c6;
+  --accent-secondary-soft: rgba(255, 121, 198, 0.16);
+  --scrollbar-thumb: rgba(189, 147, 249, 0.5);
+  --scrollbar-hover: #ff79c6;
+}
+
+[data-theme="gruvbox"] {
+  --bg-app: #1d2021;
+  --bg-surface: #282828;
+  --bg-surface-hover: #32302f;
+  --border-edge: #3c3836;
+  --text-ink: #ebdbb2;
+  --text-muted: #bdae93;
+  --accent: #fabd2f;
+  --accent-hover: #fcd05b;
+  --accent-fg: #1d2021;
+  --accent-soft: rgba(250, 189, 47, 0.18);
+  --accent-secondary: #8ec07c;
+  --accent-secondary-soft: rgba(142, 192, 124, 0.16);
+  --scrollbar-thumb: rgba(250, 189, 47, 0.5);
+  --scrollbar-hover: #8ec07c;
+}
+
 /* ==========================================================================
-   3. TOKENS DE TAILWIND (@theme)
+3. TOKENS DE TAILWIND (@theme)
    ========================================================================== */
 @theme {
   --color-app: var(--bg-app);
@@ -115,7 +200,7 @@
 }
 
 /* ==========================================================================
-   4. ESTILOS BASE (HTML & BODY)
+4. ESTILOS BASE (HTML & BODY)
    ========================================================================== */
 html {
   scroll-behavior: smooth;
@@ -141,7 +226,7 @@ body {
 }
 
 /* ==========================================================================
-   5. SCROLLBAR PERSONALIZADO (AUTO-OCULTADO POR INACTIVIDAD)
+5. SCROLLBAR PERSONALIZADO (AUTO-OCULTADO POR INACTIVIDAD)
    ========================================================================== */
 ::-webkit-scrollbar {
   width: 7px;
@@ -167,7 +252,7 @@ html[data-scrolling="true"] ::-webkit-scrollbar-thumb {
 }
 
 /* ==========================================================================
-   6. KEYFRAMES Y UTILIDADES DE ANIMACIÓN
+6. KEYFRAMES Y UTILIDADES DE ANIMACIÓN
    ========================================================================== */
 @keyframes fadeInUp {
   from {

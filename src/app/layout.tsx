@@ -10,11 +10,23 @@ export const metadata: Metadata = {
 const themeInitScript = `
   (function () {
     try {
-      var valid = ['light', 'dark', 'capuccino', 'rose-pine', 'catppuccin'];
+      var valid = [
+        'light',
+        'paper',
+        'dark',
+        'capuccino',
+        'rose-pine',
+        'catppuccin',
+        'nord',
+        'tokyo-night',
+        'dracula',
+        'gruvbox'
+      ];
       var saved = localStorage.getItem('drivelaeht-theme');
       var theme = valid.indexOf(saved) !== -1 ? saved : 'dark';
       document.documentElement.setAttribute('data-theme', theme);
-      document.documentElement.classList.toggle('dark', theme !== 'light');
+      var isLight = theme === 'light' || theme === 'paper';
+      document.documentElement.classList.toggle('dark', !isLight);
     } catch (e) {}
   })();
 `;
