@@ -62,10 +62,44 @@ export const createContactSchema = z.object({
   notes: z.string().trim().max(500).optional().nullable(),
 });
 
+export const clipboardTypeSchema = z.enum(["TEXT", "URL", "CODE", "NOTE"]);
+
 export const createClipboardSchema = z.object({
-  content: z.string().min(1, "Content is required").max(50000),
-  type: z.enum(["TEXT", "URL", "CODE"]).default("TEXT"),
+  title: z.string().trim().max(120).optional().nullable(),
+  content: z
+    .string()
+    .refine((val) => val.trim().length > 0, "Content cannot be blank")
+    .pipe(z.string().max(32_000, "Content is too long")),
+  type: clipboardTypeSchema.default("TEXT"),
+  tag: z.string().trim().max(40).optional().nullable(),
+  isPinned: z.boolean().default(false),
 });
+
+export const updateClipboardSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_-]{8,64}$/, "Invalid item id"),
+    title: z.string().trim().max(120).optional().nullable(),
+    content: z
+      .string()
+      .refine((val) => val.trim().length > 0, "Content cannot be blank")
+      .pipe(z.string().max(32_000, "Content is too long"))
+      .optional(),
+    type: clipboardTypeSchema.optional(),
+    tag: z.string().trim().max(40).optional().nullable(),
+    isPinned: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.title !== undefined ||
+      data.content !== undefined ||
+      data.type !== undefined ||
+      data.tag !== undefined ||
+      data.isPinned !== undefined,
+    { message: "At least one updatable field is required" }
+  );
 
 export const createShareLinkSchema = z.object({
   fileId: z.string().trim().min(1, "File ID is required"),

@@ -122,14 +122,19 @@ model Contact {
 
 model Clipboard {
   id        String        @id @default(cuid())
+  title     String?
   content   String
   type      ClipboardType @default(TEXT)
+  tag       String?
+  isPinned  Boolean       @default(false)
   userId    String
   createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, isPinned, createdAt])
 }
 
 model ShareLink {
@@ -178,4 +183,5 @@ enum ClipboardType {
   TEXT
   URL
   CODE
+  NOTE
 }
