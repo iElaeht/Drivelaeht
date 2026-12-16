@@ -98,6 +98,7 @@ export function FoldersExplorer({
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
   const isInsideFolder = Boolean(currentFolderId);
 
@@ -666,6 +667,8 @@ export function FoldersExplorer({
 
   const canGoBack = historyStack.length > 0 || currentFolderId !== null;
   const hasSearchQuery = Boolean(fileSearchQuery.trim());
+  const createSubmitDisabled = creatingFolder || !newFolderName.trim();
+  const editFolderSubmitDisabled = savingFolderEdit || !editFolderName.trim();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
@@ -699,7 +702,13 @@ export function FoldersExplorer({
               setNewFolderName("");
               setCreateModalOpen(true);
             }}
-            className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+            onPointerEnter={() => setHoveredControl("new-folder")}
+            onPointerLeave={() => setHoveredControl(null)}
+            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-fg transition-all duration-150 ${
+              hoveredControl === "new-folder"
+                ? "-translate-y-0.5 bg-accent-hover shadow-md shadow-accent/20"
+                : "hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+            }`}
           >
             <svg
               className="h-3.5 w-3.5"
@@ -724,9 +733,17 @@ export function FoldersExplorer({
             type="button"
             onClick={handleBackNavigation}
             disabled={!canGoBack}
+            onPointerEnter={() => setHoveredControl("back-nav")}
+            onPointerLeave={() => setHoveredControl(null)}
             title="Atrás"
             aria-label="Atrás"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-edge bg-app text-xs text-ink transition-colors hover:bg-surface-hover disabled:opacity-35"
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-edge bg-app text-xs text-ink transition-all duration-150 ${
+              !canGoBack
+                ? "cursor-not-allowed opacity-35"
+                : hoveredControl === "back-nav"
+                  ? "-translate-y-0.5 cursor-pointer border-accent/40 bg-surface-hover"
+                  : "cursor-pointer hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover"
+            }`}
           >
             ←
           </button>
@@ -738,10 +755,14 @@ export function FoldersExplorer({
             <button
               type="button"
               onClick={() => navigateToFolder(null)}
-              className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+              onPointerEnter={() => setHoveredControl("crumb-home")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium transition-all duration-150 ${
                 currentFolderId === null
                   ? "bg-accent-soft text-accent font-semibold"
-                  : "text-muted hover:bg-surface-hover hover:text-ink"
+                  : hoveredControl === "crumb-home"
+                    ? "bg-surface-hover text-ink"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
               }`}
             >
               Home
@@ -749,16 +770,23 @@ export function FoldersExplorer({
 
             {breadcrumbs.map((crumb, idx) => {
               const isLast = idx === breadcrumbs.length - 1;
+              const isHovered = hoveredControl === `crumb-${crumb.id}`;
               return (
                 <div key={crumb.id} className="flex items-center gap-1 min-w-0">
-                  <span className="text-muted">/</span>
+                  <span className="cursor-default select-none text-muted">
+                    /
+                  </span>
                   <button
                     type="button"
                     onClick={() => navigateToFolder(crumb.id)}
-                    className={`max-w-[150px] truncate rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                    onPointerEnter={() => setHoveredControl(`crumb-${crumb.id}`)}
+                    onPointerLeave={() => setHoveredControl(null)}
+                    className={`max-w-[150px] cursor-pointer truncate rounded-lg px-2.5 py-1 font-medium transition-all duration-150 ${
                       isLast
                         ? "bg-accent-soft text-accent font-semibold"
-                        : "text-muted hover:bg-surface-hover hover:text-ink"
+                        : isHovered
+                          ? "bg-surface-hover text-ink"
+                          : "text-muted hover:bg-surface-hover hover:text-ink"
                     }`}
                   >
                     {crumb.name}
@@ -863,18 +891,27 @@ export function FoldersExplorer({
           role="dialog"
           aria-modal="true"
           aria-label="Crear nueva carpeta"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          onClick={() => {
+            if (!creatingFolder) setCreateModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-edge bg-surface p-5 text-ink shadow-2xl space-y-4"
+            className="w-full max-w-sm cursor-default rounded-2xl border border-edge bg-surface p-5 text-ink shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-edge pb-3">
               <h3 className="text-sm font-bold text-ink">Nueva carpeta</h3>
               <button
                 type="button"
                 onClick={() => setCreateModalOpen(false)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                onPointerEnter={() => setHoveredControl("close-create")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-xs transition-colors ${
+                  hoveredControl === "close-create"
+                    ? "bg-surface-hover text-ink"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                }`}
               >
                 ✕
               </button>
@@ -884,7 +921,7 @@ export function FoldersExplorer({
               <div className="space-y-1.5">
                 <label
                   htmlFor="new-folder-name"
-                  className="text-xs font-medium text-ink"
+                  className="cursor-pointer text-xs font-medium text-ink"
                 >
                   Nombre de la carpeta
                 </label>
@@ -896,7 +933,7 @@ export function FoldersExplorer({
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="Ej. Imágenes, Documentos..."
                   autoFocus
-                  className="w-full rounded-xl border border-edge bg-app px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                  className="w-full cursor-text rounded-xl border border-edge bg-app px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none transition-colors"
                 />
               </div>
 
@@ -904,14 +941,28 @@ export function FoldersExplorer({
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(false)}
-                  className="rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink hover:bg-surface-hover"
+                  onPointerEnter={() => setHoveredControl("cancel-create")}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`cursor-pointer rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink transition-colors ${
+                    hoveredControl === "cancel-create"
+                      ? "border-accent/40 bg-surface-hover"
+                      : "hover:bg-surface-hover"
+                  }`}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={creatingFolder || !newFolderName.trim()}
-                  className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                  disabled={createSubmitDisabled}
+                  onPointerEnter={() => setHoveredControl("submit-create")}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 ${
+                    createSubmitDisabled
+                      ? "cursor-not-allowed opacity-50"
+                      : hoveredControl === "submit-create"
+                        ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-sm"
+                        : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover"
+                  }`}
                 >
                   {creatingFolder ? "Creando..." : "Crear"}
                 </button>
@@ -927,18 +978,27 @@ export function FoldersExplorer({
           role="dialog"
           aria-modal="true"
           aria-label="Editar carpeta"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          onClick={() => {
+            if (!savingFolderEdit) setEditingFolder(null);
+          }}
+          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-edge bg-surface p-5 text-ink shadow-2xl space-y-4"
+            className="w-full max-w-sm cursor-default rounded-2xl border border-edge bg-surface p-5 text-ink shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-edge pb-3">
               <h3 className="text-sm font-bold text-ink">Editar carpeta</h3>
               <button
                 type="button"
                 onClick={() => setEditingFolder(null)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                onPointerEnter={() => setHoveredControl("close-edit-folder")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-xs transition-colors ${
+                  hoveredControl === "close-edit-folder"
+                    ? "bg-surface-hover text-ink"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                }`}
               >
                 ✕
               </button>
@@ -948,7 +1008,7 @@ export function FoldersExplorer({
               <div className="space-y-1.5">
                 <label
                   htmlFor="edit-folder-name"
-                  className="text-xs font-medium text-ink"
+                  className="cursor-pointer text-xs font-medium text-ink"
                 >
                   Nuevo nombre
                 </label>
@@ -959,7 +1019,7 @@ export function FoldersExplorer({
                   value={editFolderName}
                   onChange={(e) => setEditFolderName(e.target.value)}
                   autoFocus
-                  className="w-full rounded-xl border border-edge bg-app px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                  className="w-full cursor-text rounded-xl border border-edge bg-app px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none transition-colors"
                 />
               </div>
 
@@ -967,14 +1027,28 @@ export function FoldersExplorer({
                 <button
                   type="button"
                   onClick={() => setEditingFolder(null)}
-                  className="rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink hover:bg-surface-hover"
+                  onPointerEnter={() => setHoveredControl("cancel-edit-folder")}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`cursor-pointer rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink transition-colors ${
+                    hoveredControl === "cancel-edit-folder"
+                      ? "border-accent/40 bg-surface-hover"
+                      : "hover:bg-surface-hover"
+                  }`}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={savingFolderEdit || !editFolderName.trim()}
-                  className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                  disabled={editFolderSubmitDisabled}
+                  onPointerEnter={() => setHoveredControl("submit-edit-folder")}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 ${
+                    editFolderSubmitDisabled
+                      ? "cursor-not-allowed opacity-50"
+                      : hoveredControl === "submit-edit-folder"
+                        ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-sm"
+                        : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover"
+                  }`}
                 >
                   {savingFolderEdit ? "Guardando..." : "Guardar cambios"}
                 </button>
@@ -991,11 +1065,11 @@ export function FoldersExplorer({
           aria-modal="true"
           aria-label={previewFile.filename}
           onClick={() => setPreviewFile(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
+            className="w-full max-w-2xl cursor-default overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3 border-b border-edge px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -1009,7 +1083,13 @@ export function FoldersExplorer({
               <button
                 type="button"
                 onClick={() => setPreviewFile(null)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                onPointerEnter={() => setHoveredControl("close-preview")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-xs transition-colors ${
+                  hoveredControl === "close-preview"
+                    ? "bg-surface-hover text-ink"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                }`}
               >
                 ✕
               </button>

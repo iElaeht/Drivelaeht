@@ -88,13 +88,25 @@ function isLightTheme(theme: ThemeId): boolean {
   return theme === "light" || theme === "paper";
 }
 
-export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
+export function ThemeIcon({
+  id,
+  color,
+  hovered = false,
+}: {
+  id: ThemeId;
+  color: string;
+  hovered?: boolean;
+}) {
+  const iconClass = `h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+    hovered ? "scale-115" : ""
+  }`;
+
   switch (id) {
     case "light":
     case "paper":
       return (
         <svg
-          className="h-3.5 w-3.5 shrink-0"
+          className={iconClass}
           style={{ color }}
           viewBox="0 0 24 24"
           fill="none"
@@ -110,7 +122,7 @@ export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
     case "tokyo-night":
       return (
         <svg
-          className="h-3.5 w-3.5 shrink-0"
+          className={iconClass}
           style={{ color }}
           viewBox="0 0 24 24"
           fill="none"
@@ -125,7 +137,7 @@ export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
     case "gruvbox":
       return (
         <svg
-          className="h-3.5 w-3.5 shrink-0"
+          className={iconClass}
           style={{ color }}
           viewBox="0 0 24 24"
           fill="none"
@@ -142,7 +154,7 @@ export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
     case "dracula":
       return (
         <svg
-          className="h-3.5 w-3.5 shrink-0"
+          className={iconClass}
           style={{ color }}
           viewBox="0 0 24 24"
           fill="none"
@@ -157,7 +169,7 @@ export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
     case "catppuccin":
       return (
         <svg
-          className="h-3.5 w-3.5 shrink-0"
+          className={iconClass}
           style={{ color }}
           viewBox="0 0 24 24"
           fill="none"
@@ -172,7 +184,7 @@ export function ThemeIcon({ id, color }: { id: ThemeId; color: string }) {
     case "nord":
       return (
         <svg
-          className="h-3.5 w-3.5 shrink-0"
+          className={iconClass}
           style={{ color }}
           viewBox="0 0 24 24"
           fill="none"
@@ -208,6 +220,8 @@ export function getSavedAppTheme(): ThemeId {
 export function ThemeToggle() {
   const [theme, setTheme] = useState<ThemeId | null>(null);
   const [open, setOpen] = useState(false);
+  const [triggerHovered, setTriggerHovered] = useState(false);
+  const [hoveredOption, setHoveredOption] = useState<ThemeId | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -272,16 +286,26 @@ export function ThemeToggle() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
+        onPointerEnter={() => setTriggerHovered(true)}
+        onPointerLeave={() => setTriggerHovered(false)}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={`Tema actual: ${current.label}`}
-        className="inline-flex h-8 sm:h-9 shrink-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-edge bg-surface px-2.5 sm:px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+        className={`inline-flex h-8 sm:h-9 shrink-0 cursor-pointer select-none items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border bg-surface px-2.5 sm:px-3 text-xs font-medium text-ink transition-all duration-150 ${
+          open || triggerHovered
+            ? "border-accent/45 bg-surface-hover shadow-xs"
+            : "border-edge hover:border-accent/40 hover:bg-surface-hover"
+        }`}
       >
-        <ThemeIcon id={current.id} color={current.iconColor} />
+        <ThemeIcon
+          id={current.id}
+          color={current.iconColor}
+          hovered={triggerHovered || open}
+        />
         <span className="hidden sm:inline">{current.label}</span>
         <svg
           className={`h-3 w-3 sm:h-3.5 sm:w-3.5 text-muted transition-transform duration-150 ${
-            open ? "rotate-180" : ""
+            open ? "rotate-180" : triggerHovered ? "translate-y-0.5" : ""
           }`}
           viewBox="0 0 24 24"
           fill="none"
@@ -300,6 +324,7 @@ export function ThemeToggle() {
         >
           {THEME_OPTIONS.map((option) => {
             const active = option.id === theme;
+            const isHovered = hoveredOption === option.id;
             return (
               <button
                 key={option.id}
@@ -307,14 +332,24 @@ export function ThemeToggle() {
                 role="option"
                 aria-selected={active}
                 onClick={() => selectTheme(option.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 sm:px-2.5 sm:py-2 text-left text-xs transition-colors ${
+                onPointerEnter={() => setHoveredOption(option.id)}
+                onPointerLeave={() =>
+                  setHoveredOption((prev) => (prev === option.id ? null : prev))
+                }
+                className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 sm:px-2.5 sm:py-2 text-left text-xs transition-all duration-150 ${
                   active
                     ? "bg-accent-soft font-semibold text-accent"
-                    : "text-ink hover:bg-surface-hover"
+                    : isHovered
+                      ? "translate-x-0.5 bg-surface-hover text-ink"
+                      : "text-ink hover:translate-x-0.5 hover:bg-surface-hover"
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <ThemeIcon id={option.id} color={option.iconColor} />
+                  <ThemeIcon
+                    id={option.id}
+                    color={option.iconColor}
+                    hovered={isHovered || active}
+                  />
                   <span className="truncate">{option.label}</span>
                 </span>
                 {active && (

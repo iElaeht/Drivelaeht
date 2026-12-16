@@ -34,9 +34,13 @@ function getSafeFileSize(size: unknown): number {
 function FileViewModeToggle({
   mode,
   onChange,
+  hoveredControl,
+  onHoverChange,
 }: {
   mode: ExplorerViewMode;
   onChange: (next: ExplorerViewMode) => void;
+  hoveredControl: string | null;
+  onHoverChange: (id: string | null) => void;
 }) {
   return (
     <div
@@ -47,13 +51,17 @@ function FileViewModeToggle({
       <button
         type="button"
         onClick={() => onChange("grid")}
+        onPointerEnter={() => onHoverChange("view-grid")}
+        onPointerLeave={() => onHoverChange(null)}
         aria-pressed={mode === "grid"}
         aria-label="Archivos en cuadrícula"
         title="Archivos en cuadrícula"
-        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors ${
           mode === "grid"
             ? "bg-accent-soft text-accent"
-            : "text-muted hover:text-ink"
+            : hoveredControl === "view-grid"
+              ? "bg-surface-hover/70 text-ink"
+              : "text-muted hover:text-ink"
         }`}
       >
         <svg
@@ -74,13 +82,17 @@ function FileViewModeToggle({
       <button
         type="button"
         onClick={() => onChange("vertical")}
+        onPointerEnter={() => onHoverChange("view-vertical")}
+        onPointerLeave={() => onHoverChange(null)}
         aria-pressed={mode === "vertical"}
         aria-label="Archivos en lista vertical"
         title="Archivos en lista vertical"
-        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors ${
           mode === "vertical"
             ? "bg-accent-soft text-accent"
-            : "text-muted hover:text-ink"
+            : hoveredControl === "view-vertical"
+              ? "bg-surface-hover/70 text-ink"
+              : "text-muted hover:text-ink"
         }`}
       >
         <svg
@@ -109,24 +121,30 @@ function InlineDeleteConfirm({
   onConfirm,
   onCancel,
   stretch = false,
+  hoveredControl,
+  onHoverChange,
 }: {
   file: ExplorerFile;
   isBusy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   stretch?: boolean;
+  hoveredControl: string | null;
+  onHoverChange: (id: string | null) => void;
 }) {
   const displayName = file.filename?.trim() || "Archivo sin nombre";
+  const confirmKey = `confirm-del-${file.id}`;
+  const cancelKey = `cancel-del-${file.id}`;
 
   return (
     <div
       role="group"
       aria-label={`Confirmar eliminación de ${displayName}`}
-      className={`flex items-center gap-2.5 px-1 ${
+      className={`flex cursor-default items-center gap-2.5 px-1 ${
         stretch ? "w-full justify-between" : "justify-end"
       }`}
     >
-      <span className="whitespace-nowrap text-[11px] font-medium tracking-tight text-rose-400">
+      <span className="select-none whitespace-nowrap text-[11px] font-medium tracking-tight text-rose-400">
         ¿Desea confirmar?
       </span>
 
@@ -135,9 +153,17 @@ function InlineDeleteConfirm({
           type="button"
           disabled={isBusy}
           onClick={onConfirm}
+          onPointerEnter={() => onHoverChange(confirmKey)}
+          onPointerLeave={() => onHoverChange(null)}
           title="Confirmar eliminación"
           aria-label={`Confirmar eliminar ${displayName}`}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-600 disabled:pointer-events-none disabled:opacity-40"
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-all duration-150 disabled:pointer-events-none ${
+            isBusy
+              ? "cursor-not-allowed opacity-40"
+              : hoveredControl === confirmKey
+                ? "-translate-y-0.5 cursor-pointer bg-rose-600 shadow-xs"
+                : "cursor-pointer hover:-translate-y-0.5 hover:bg-rose-600"
+          }`}
         >
           <svg
             className="h-3.5 w-3.5"
@@ -155,9 +181,17 @@ function InlineDeleteConfirm({
           type="button"
           disabled={isBusy}
           onClick={onCancel}
+          onPointerEnter={() => onHoverChange(cancelKey)}
+          onPointerLeave={() => onHoverChange(null)}
           title="Cancelar eliminación"
           aria-label={`Cancelar eliminar ${displayName}`}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors disabled:pointer-events-none ${
+            isBusy
+              ? "cursor-not-allowed opacity-40 text-muted"
+              : hoveredControl === cancelKey
+                ? "cursor-pointer bg-app text-ink"
+                : "cursor-pointer text-muted hover:bg-app hover:text-ink"
+          }`}
         >
           <svg
             className="h-3.5 w-3.5"
@@ -228,6 +262,7 @@ export function FilesSection({
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
     null
   );
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
   // En Home (raíz) no se muestran archivos
   if (!isInsideFolder) return null;
@@ -257,9 +292,9 @@ export function FilesSection({
   }
 
   return (
-    <section className="space-y-3">
+    <section className="cursor-default space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+        <h2 className="cursor-default select-none text-xs font-semibold uppercase tracking-wider text-muted">
           Archivos ({safeTotalCount})
         </h2>
 
@@ -268,7 +303,15 @@ export function FilesSection({
             type="button"
             onClick={onTriggerUpload}
             disabled={uploadingFile}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+            onPointerEnter={() => setHoveredControl("upload-file")}
+            onPointerLeave={() => setHoveredControl(null)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg transition-all duration-150 ${
+              uploadingFile
+                ? "cursor-not-allowed opacity-50"
+                : hoveredControl === "upload-file"
+                  ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-sm shadow-accent/20"
+                  : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-sm hover:shadow-accent/20"
+            }`}
           >
             <svg
               className="h-3.5 w-3.5 shrink-0"
@@ -303,12 +346,17 @@ export function FilesSection({
             }}
           />
 
-          <FileViewModeToggle mode={safeViewMode} onChange={handleViewModeChange} />
+          <FileViewModeToggle
+            mode={safeViewMode}
+            onChange={handleViewModeChange}
+            hoveredControl={hoveredControl}
+            onHoverChange={setHoveredControl}
+          />
         </div>
       </div>
 
       {safeFiles.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-edge bg-surface/50 px-4 py-7 text-center">
+        <div className="cursor-default rounded-2xl border border-dashed border-edge bg-surface/50 px-4 py-7 text-center">
           <p className="text-xs sm:text-sm font-medium text-ink">
             {hasSearchQuery
               ? "No se encontraron archivos"
@@ -326,6 +374,7 @@ export function FilesSection({
             const isSelected = selectedFileId === file.id;
             const isBusy = Boolean(busyId && busyId === file.id);
             const isConfirmingDelete = confirmingDeleteId === file.id;
+            const isHovered = hoveredControl === `card-${file.id}`;
             const isImage = isImageMime(file.mimeType);
             const fileUrl = getSafeDownloadUrl(file.id);
             const displayName = file.filename?.trim() || "Archivo sin nombre";
@@ -337,12 +386,16 @@ export function FilesSection({
               <div
                 key={file.id}
                 onClick={() => onSelectFile(file.id)}
-                className={`group flex flex-col justify-between overflow-hidden rounded-2xl border transition-colors cursor-pointer ${
+                onPointerEnter={() => setHoveredControl(`card-${file.id}`)}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border transition-all duration-150 ${
                   isConfirmingDelete
                     ? "border-rose-500/45 bg-surface"
                     : isSelected
                       ? "border-accent bg-accent-soft/35"
-                      : "border-edge bg-surface hover:border-accent/40 hover:bg-surface-hover/50"
+                      : isHovered
+                        ? "-translate-y-0.5 border-accent/45 bg-surface-hover/50 shadow-sm"
+                        : "border-edge bg-surface hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover/50"
                 }`}
               >
                 <div>
@@ -353,19 +406,29 @@ export function FilesSection({
                         e.stopPropagation();
                         onPreviewFile(file);
                       }}
+                      onPointerEnter={() =>
+                        setHoveredControl(`thumb-${file.id}`)
+                      }
+                      onPointerLeave={() =>
+                        setHoveredControl(`card-${file.id}`)
+                      }
                       title="Previsualizar imagen"
-                      className="block h-36 w-full overflow-hidden border-b border-edge bg-app"
+                      className="block h-36 w-full cursor-pointer overflow-hidden border-b border-edge bg-app"
                     >
                       <img
                         src={fileUrl}
                         alt={displayName}
                         loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                        className={`h-full w-full object-cover transition-transform duration-200 ${
+                          hoveredControl === `thumb-${file.id}` || isHovered
+                            ? "scale-[1.03]"
+                            : "group-hover:scale-[1.02]"
+                        }`}
                       />
                     </button>
                   ) : (
-                    <div className="flex h-36 w-full items-center justify-center border-b border-edge bg-app text-muted">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-edge bg-surface text-accent">
+                    <div className="flex h-36 w-full cursor-pointer items-center justify-center border-b border-edge bg-app text-muted">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-edge bg-surface text-accent transition-transform duration-150 group-hover:scale-105">
                         <svg
                           className="h-5 w-5"
                           viewBox="0 0 24 24"
@@ -396,13 +459,15 @@ export function FilesSection({
 
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="flex min-h-[40px] w-full items-center justify-end gap-1 px-3 pb-3 pt-1"
+                  className="flex min-h-[40px] w-full cursor-default items-center justify-end gap-1 px-3 pb-3 pt-1"
                 >
                   {isConfirmingDelete ? (
                     <InlineDeleteConfirm
                       file={file}
                       isBusy={isBusy}
                       stretch
+                      hoveredControl={hoveredControl}
+                      onHoverChange={setHoveredControl}
                       onConfirm={() => handleConfirmDelete(file)}
                       onCancel={() => setConfirmingDeleteId(null)}
                     />
@@ -412,9 +477,17 @@ export function FilesSection({
                         <button
                           type="button"
                           onClick={() => onPreviewFile(file)}
+                          onPointerEnter={() =>
+                            setHoveredControl(`view-${file.id}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           title="Previsualizar imagen"
                           aria-label={`Previsualizar ${displayName}`}
-                          className="inline-flex h-7 px-2 items-center justify-center rounded-lg text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                          className={`inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-2 text-[11px] font-medium text-accent transition-colors ${
+                            hoveredControl === `view-${file.id}`
+                              ? "bg-accent-soft"
+                              : "hover:bg-accent-soft"
+                          }`}
                         >
                           Ver
                         </button>
@@ -424,9 +497,17 @@ export function FilesSection({
                         <a
                           href={fileUrl}
                           download={displayName}
+                          onPointerEnter={() =>
+                            setHoveredControl(`dl-${file.id}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           title="Descargar archivo"
                           aria-label={`Descargar ${displayName}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink"
+                          className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+                            hoveredControl === `dl-${file.id}`
+                              ? "bg-app text-ink"
+                              : "text-muted hover:bg-app hover:text-ink"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -447,9 +528,19 @@ export function FilesSection({
                         type="button"
                         disabled={isBusy}
                         onClick={() => onEditFile(file)}
+                        onPointerEnter={() =>
+                          setHoveredControl(`edit-${file.id}`)
+                        }
+                        onPointerLeave={() => setHoveredControl(null)}
                         title="Editar nombre de archivo"
                         aria-label={`Editar ${displayName}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink disabled:opacity-40"
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                          isBusy
+                            ? "cursor-not-allowed opacity-40 text-muted"
+                            : hoveredControl === `edit-${file.id}`
+                              ? "cursor-pointer bg-app text-ink"
+                              : "cursor-pointer text-muted hover:bg-app hover:text-ink"
+                        }`}
                       >
                         <svg
                           className="h-3.5 w-3.5"
@@ -468,9 +559,19 @@ export function FilesSection({
                         type="button"
                         disabled={isBusy}
                         onClick={() => setConfirmingDeleteId(file.id)}
+                        onPointerEnter={() =>
+                          setHoveredControl(`del-${file.id}`)
+                        }
+                        onPointerLeave={() => setHoveredControl(null)}
                         title="Eliminar archivo"
                         aria-label={`Eliminar ${displayName}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-40"
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                          isBusy
+                            ? "cursor-not-allowed opacity-40 text-muted"
+                            : hoveredControl === `del-${file.id}`
+                              ? "cursor-pointer bg-rose-500/15 text-rose-500"
+                              : "cursor-pointer text-muted hover:bg-rose-500/15 hover:text-rose-500"
+                        }`}
                       >
                         <svg
                           className="h-3.5 w-3.5"
@@ -501,6 +602,7 @@ export function FilesSection({
               const isSelected = selectedFileId === file.id;
               const isBusy = Boolean(busyId && busyId === file.id);
               const isConfirmingDelete = confirmingDeleteId === file.id;
+              const isHovered = hoveredControl === `row-${file.id}`;
               const isImage = isImageMime(file.mimeType);
               const fileUrl = getSafeDownloadUrl(file.id);
               const displayName = file.filename?.trim() || "Archivo sin nombre";
@@ -512,12 +614,16 @@ export function FilesSection({
                 <li
                   key={file.id}
                   onClick={() => onSelectFile(file.id)}
-                  className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors cursor-pointer ${
+                  onPointerEnter={() => setHoveredControl(`row-${file.id}`)}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors ${
                     isConfirmingDelete
                       ? "bg-rose-500/5"
                       : isSelected
                         ? "bg-accent-soft/35"
-                        : "hover:bg-surface-hover/50"
+                        : isHovered
+                          ? "bg-surface-hover/50"
+                          : "hover:bg-surface-hover/50"
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -528,14 +634,24 @@ export function FilesSection({
                           e.stopPropagation();
                           onPreviewFile(file);
                         }}
+                        onPointerEnter={() =>
+                          setHoveredControl(`row-thumb-${file.id}`)
+                        }
+                        onPointerLeave={() =>
+                          setHoveredControl(`row-${file.id}`)
+                        }
                         title="Ver imagen"
-                        className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-edge bg-app"
+                        className="h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-edge bg-app"
                       >
                         <img
                           src={fileUrl}
                           alt={displayName}
                           loading="lazy"
-                          className="h-full w-full object-cover"
+                          className={`h-full w-full object-cover transition-transform duration-150 ${
+                            hoveredControl === `row-thumb-${file.id}`
+                              ? "scale-105"
+                              : ""
+                          }`}
                         />
                       </button>
                     ) : (
@@ -569,12 +685,14 @@ export function FilesSection({
 
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="flex shrink-0 items-center gap-1"
+                    className="flex shrink-0 cursor-default items-center gap-1"
                   >
                     {isConfirmingDelete ? (
                       <InlineDeleteConfirm
                         file={file}
                         isBusy={isBusy}
+                        hoveredControl={hoveredControl}
+                        onHoverChange={setHoveredControl}
                         onConfirm={() => handleConfirmDelete(file)}
                         onCancel={() => setConfirmingDeleteId(null)}
                       />
@@ -584,9 +702,17 @@ export function FilesSection({
                           <button
                             type="button"
                             onClick={() => onPreviewFile(file)}
+                            onPointerEnter={() =>
+                              setHoveredControl(`row-view-${file.id}`)
+                            }
+                            onPointerLeave={() => setHoveredControl(null)}
                             title="Previsualizar imagen"
                             aria-label={`Previsualizar ${displayName}`}
-                            className="inline-flex h-7 px-2 items-center justify-center rounded-lg text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                            className={`inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-2 text-[11px] font-medium text-accent transition-colors ${
+                              hoveredControl === `row-view-${file.id}`
+                                ? "bg-accent-soft"
+                                : "hover:bg-accent-soft"
+                            }`}
                           >
                             Ver
                           </button>
@@ -596,9 +722,17 @@ export function FilesSection({
                           <a
                             href={fileUrl}
                             download={displayName}
+                            onPointerEnter={() =>
+                              setHoveredControl(`row-dl-${file.id}`)
+                            }
+                            onPointerLeave={() => setHoveredControl(null)}
                             title="Descargar archivo"
                             aria-label={`Descargar ${displayName}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink"
+                            className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+                              hoveredControl === `row-dl-${file.id}`
+                                ? "bg-app text-ink"
+                                : "text-muted hover:bg-app hover:text-ink"
+                            }`}
                           >
                             <svg
                               className="h-3.5 w-3.5"
@@ -619,9 +753,19 @@ export function FilesSection({
                           type="button"
                           disabled={isBusy}
                           onClick={() => onEditFile(file)}
+                          onPointerEnter={() =>
+                            setHoveredControl(`row-edit-${file.id}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           title="Editar nombre de archivo"
                           aria-label={`Editar ${displayName}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink disabled:opacity-40"
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                            isBusy
+                              ? "cursor-not-allowed opacity-40 text-muted"
+                              : hoveredControl === `row-edit-${file.id}`
+                                ? "cursor-pointer bg-app text-ink"
+                                : "cursor-pointer text-muted hover:bg-app hover:text-ink"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -640,9 +784,19 @@ export function FilesSection({
                           type="button"
                           disabled={isBusy}
                           onClick={() => setConfirmingDeleteId(file.id)}
+                          onPointerEnter={() =>
+                            setHoveredControl(`row-del-${file.id}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           title="Eliminar archivo"
                           aria-label={`Eliminar ${displayName}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-40"
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                            isBusy
+                              ? "cursor-not-allowed opacity-40 text-muted"
+                              : hoveredControl === `row-del-${file.id}`
+                                ? "cursor-pointer bg-rose-500/15 text-rose-500"
+                                : "cursor-pointer text-muted hover:bg-rose-500/15 hover:text-rose-500"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"

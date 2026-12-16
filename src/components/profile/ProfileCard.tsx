@@ -293,6 +293,7 @@ export function ProfileCard({
 
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [dockHovered, setDockHovered] = useState(false);
+  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const [activeSubmenu, setActiveSubmenu] = useState<"status" | "theme" | null>(
     null
   );
@@ -528,7 +529,9 @@ export function ProfileCard({
   ) => (
     <div className={`relative ${boxSize} shrink-0`}>
       <div
-        className={`h-full w-full overflow-hidden rounded-full border border-edge bg-accent-soft flex items-center justify-center font-mono ${textSize} font-bold text-accent select-none`}
+        className={`h-full w-full overflow-hidden rounded-full border border-edge bg-accent-soft flex items-center justify-center font-mono ${textSize} font-bold text-accent select-none transition-transform duration-150 ${
+          dockHovered ? "scale-105" : ""
+        }`}
       >
         {user.avatarUrl ? (
           <SidebarDockAvatar
@@ -554,7 +557,7 @@ export function ProfileCard({
           <div
             aria-hidden="true"
             onClick={() => setPopoverOpen(false)}
-            className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] sm:hidden"
+            className="fixed inset-0 z-40 cursor-pointer bg-black/30 backdrop-blur-[1px] sm:hidden"
           />
 
           <div
@@ -592,9 +595,11 @@ export function ProfileCard({
                 <button
                   type="button"
                   onClick={openEditProfileModal}
+                  onPointerEnter={() => setHoveredRow("popover-avatar")}
+                  onPointerLeave={() => setHoveredRow(null)}
                   title="Editar perfil principal"
                   aria-label="Editar perfil principal"
-                  className="group relative -mt-10 h-20 w-20 shrink-0 rounded-full border-4 border-surface bg-surface shadow-sm focus:outline-none"
+                  className="group relative -mt-10 h-20 w-20 shrink-0 cursor-pointer rounded-full border-4 border-surface bg-surface shadow-sm transition-transform duration-150 hover:scale-[1.03] focus:outline-none"
                 >
                   <div className="h-full w-full overflow-hidden rounded-full bg-accent-soft flex items-center justify-center font-mono text-lg font-bold text-accent select-none">
                     {user.avatarUrl ? (
@@ -609,7 +614,13 @@ export function ProfileCard({
                   </div>
 
                   {/* Overlay hover con tint de acento + icono editar */}
-                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-accent/75 text-accent-fg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span
+                    className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-accent/75 text-accent-fg transition-opacity duration-150 ${
+                      hoveredRow === "popover-avatar"
+                        ? "opacity-100"
+                        : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    }`}
+                  >
                     <svg
                       className="h-4 w-4"
                       viewBox="0 0 24 24"
@@ -634,14 +645,20 @@ export function ProfileCard({
                     <button
                       type="button"
                       onClick={() => openStatusModal("")}
-                      className="w-full rounded-2xl border border-edge bg-app px-3 py-1.5 text-left text-[11px] text-muted shadow-sm transition-colors hover:border-accent/50 hover:text-ink"
+                      onPointerEnter={() => setHoveredRow("add-status")}
+                      onPointerLeave={() => setHoveredRow(null)}
+                      className={`w-full cursor-pointer rounded-2xl border border-edge bg-app px-3 py-1.5 text-left text-[11px] shadow-sm transition-all duration-150 ${
+                        hoveredRow === "add-status"
+                          ? "border-accent/60 bg-surface-hover text-ink"
+                          : "text-muted hover:border-accent/50 hover:text-ink"
+                      }`}
                     >
                       <span className="line-clamp-2">
                         + Añadir estado personalizado...
                       </span>
                     </button>
                   ) : (
-                    <div className="flex items-center justify-between gap-1.5 rounded-2xl border border-edge bg-app px-2.5 py-1.5 shadow-sm">
+                    <div className="flex items-center justify-between gap-1.5 rounded-2xl border border-edge bg-app px-2.5 py-1.5 shadow-sm transition-colors hover:border-edge/90">
                       <span className="min-w-0 flex-1 line-clamp-2 text-[11px] font-medium text-ink">
                         {statusText}
                       </span>
@@ -650,9 +667,15 @@ export function ProfileCard({
                         <button
                           type="button"
                           onClick={() => openStatusModal(statusText)}
+                          onPointerEnter={() => setHoveredRow("edit-status")}
+                          onPointerLeave={() => setHoveredRow(null)}
                           title="Editar estado"
                           aria-label="Editar estado"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                          className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors ${
+                            hoveredRow === "edit-status"
+                              ? "bg-surface-hover text-ink"
+                              : "hover:bg-surface-hover hover:text-ink"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -670,9 +693,17 @@ export function ProfileCard({
                           type="button"
                           onClick={handleClearStatusText}
                           disabled={savingProfile}
+                          onPointerEnter={() => setHoveredRow("clear-status")}
+                          onPointerLeave={() => setHoveredRow(null)}
                           title="Borrar estado"
                           aria-label="Borrar estado"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-50"
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted transition-colors ${
+                            savingProfile
+                              ? "cursor-not-allowed opacity-45"
+                              : hoveredRow === "clear-status"
+                                ? "cursor-pointer bg-rose-500/15 text-rose-500"
+                                : "cursor-pointer hover:bg-rose-500/15 hover:text-rose-500"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -694,7 +725,7 @@ export function ProfileCard({
                 </div>
               </div>
 
-              {/* Identidad y biografía limitada (sin correo ni almacenamiento) */}
+              {/* Identidad y biografía limitada */}
               <div className="space-y-2 rounded-xl border border-edge bg-app p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-bold text-ink">
@@ -715,7 +746,13 @@ export function ProfileCard({
                     <button
                       type="button"
                       onClick={openEditProfileModal}
-                      className="mt-1.5 inline-flex items-center text-[11px] font-medium text-accent transition-colors hover:text-accent-hover hover:underline"
+                      onPointerEnter={() => setHoveredRow("full-bio")}
+                      onPointerLeave={() => setHoveredRow(null)}
+                      className={`mt-1.5 inline-flex cursor-pointer items-center text-[11px] font-medium text-accent transition-all duration-150 ${
+                        hoveredRow === "full-bio"
+                          ? "translate-x-0.5 text-accent-hover underline"
+                          : "hover:text-accent-hover hover:underline"
+                      }`}
                     >
                       Ver Biografica Completa
                     </button>
@@ -728,7 +765,13 @@ export function ProfileCard({
                 <button
                   type="button"
                   onClick={openEditProfileModal}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+                  onPointerEnter={() => setHoveredRow("edit-main")}
+                  onPointerLeave={() => setHoveredRow(null)}
+                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink transition-all duration-150 ${
+                    hoveredRow === "edit-main"
+                      ? "translate-x-0.5 bg-surface-hover"
+                      : "hover:bg-surface-hover"
+                  }`}
                 >
                   <svg
                     className="h-3.5 w-3.5 text-muted shrink-0"
@@ -756,9 +799,12 @@ export function ProfileCard({
                         prev === "status" ? null : "status"
                       )
                     }
+                    onPointerEnter={() => setHoveredRow("submenu-status")}
+                    onPointerLeave={() => setHoveredRow(null)}
                     aria-expanded={activeSubmenu === "status"}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      activeSubmenu === "status"
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-all duration-150 ${
+                      activeSubmenu === "status" ||
+                      hoveredRow === "submenu-status"
                         ? "bg-surface-hover text-ink"
                         : "text-ink hover:bg-surface-hover"
                     }`}
@@ -770,10 +816,12 @@ export function ProfileCard({
                       <span>{statusMeta.label}</span>
                     </span>
                     <svg
-                      className={`h-3.5 w-3.5 text-muted transition-transform ${
+                      className={`h-3.5 w-3.5 text-muted transition-transform duration-150 ${
                         activeSubmenu === "status"
                           ? "rotate-90 sm:rotate-0 sm:translate-x-0.5"
-                          : ""
+                          : hoveredRow === "submenu-status"
+                            ? "sm:translate-x-0.5"
+                            : ""
                       }`}
                       viewBox="0 0 24 24"
                       fill="none"
@@ -799,7 +847,7 @@ export function ProfileCard({
                               key={st}
                               type="button"
                               onClick={() => handleStatusSelect(st)}
-                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                              className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-all duration-150 hover:translate-x-0.5 ${
                                 active
                                   ? "bg-accent-soft font-semibold text-accent"
                                   : "text-ink hover:bg-surface-hover"
@@ -835,9 +883,12 @@ export function ProfileCard({
                         prev === "theme" ? null : "theme"
                       )
                     }
+                    onPointerEnter={() => setHoveredRow("submenu-theme")}
+                    onPointerLeave={() => setHoveredRow(null)}
                     aria-expanded={activeSubmenu === "theme"}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      activeSubmenu === "theme"
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-all duration-150 ${
+                      activeSubmenu === "theme" ||
+                      hoveredRow === "submenu-theme"
                         ? "bg-surface-hover text-ink"
                         : "text-ink hover:bg-surface-hover"
                     }`}
@@ -852,10 +903,12 @@ export function ProfileCard({
                       </span>
                     </span>
                     <svg
-                      className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform ${
+                      className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-150 ${
                         activeSubmenu === "theme"
                           ? "rotate-90 sm:rotate-0 sm:translate-x-0.5"
-                          : ""
+                          : hoveredRow === "submenu-theme"
+                            ? "sm:translate-x-0.5"
+                            : ""
                       }`}
                       viewBox="0 0 24 24"
                       fill="none"
@@ -867,41 +920,41 @@ export function ProfileCard({
                   </button>
 
                   {activeSubmenu === "theme" && (
-  <div
-    onMouseEnter={() => openSubmenu("theme")}
-    onMouseLeave={scheduleCloseSubmenu}
-    className="mt-1 sm:mt-0 sm:absolute sm:left-full sm:bottom-0 sm:pl-2 z-50 w-full sm:w-52"
-  >
-    <div className="max-h-72 overflow-y-auto rounded-xl border border-edge bg-surface p-1.5 shadow-xl space-y-0.5">
-      {THEME_OPTIONS.map((opt) => {
-        const active = opt.id === currentTheme;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => handleSelectTheme(opt.id)}
-            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-              active
-                ? "bg-accent-soft font-semibold text-accent"
-                : "text-ink hover:bg-surface-hover"
-            }`}
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <ThemeIcon
-                id={opt.id}
-                color={opt.iconColor}
-              />
-              <span className="truncate">{opt.label}</span>
-            </span>
-            {active && (
-              <span className="text-accent font-bold">✓</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  </div>
-)}
+                    <div
+                      onMouseEnter={() => openSubmenu("theme")}
+                      onMouseLeave={scheduleCloseSubmenu}
+                      className="mt-1 sm:mt-0 sm:absolute sm:left-full sm:bottom-0 sm:pl-2 z-50 w-full sm:w-52"
+                    >
+                      <div className="max-h-72 overflow-y-auto rounded-xl border border-edge bg-surface p-1.5 shadow-xl space-y-0.5">
+                        {THEME_OPTIONS.map((opt) => {
+                          const active = opt.id === currentTheme;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleSelectTheme(opt.id)}
+                              className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-all duration-150 hover:translate-x-0.5 ${
+                                active
+                                  ? "bg-accent-soft font-semibold text-accent"
+                                  : "text-ink hover:bg-surface-hover"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <ThemeIcon
+                                  id={opt.id}
+                                  color={opt.iconColor}
+                                />
+                                <span className="truncate">{opt.label}</span>
+                              </span>
+                              {active && (
+                                <span className="text-accent font-bold">✓</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="border-t border-edge my-1" />
@@ -911,7 +964,15 @@ export function ProfileCard({
                   type="button"
                   onClick={handleLogout}
                   disabled={loggingOut}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 transition-colors hover:bg-rose-500/15 disabled:opacity-50"
+                  onPointerEnter={() => setHoveredRow("logout")}
+                  onPointerLeave={() => setHoveredRow(null)}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 transition-all duration-150 ${
+                    loggingOut
+                      ? "cursor-not-allowed opacity-45"
+                      : hoveredRow === "logout"
+                        ? "translate-x-0.5 cursor-pointer bg-rose-500/15"
+                        : "cursor-pointer hover:bg-rose-500/15"
+                  }`}
                 >
                   <svg
                     className="h-3.5 w-3.5 shrink-0"
@@ -963,9 +1024,14 @@ export function ProfileCard({
               </h2>
               <button
                 type="button"
+                disabled={savingProfile}
                 onClick={() => setStatusModalOpen(false)}
                 aria-label="Cerrar modal"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors ${
+                  savingProfile
+                    ? "cursor-not-allowed opacity-45"
+                    : "cursor-pointer hover:bg-surface-hover hover:text-ink"
+                }`}
               >
                 <svg
                   className="h-4 w-4"
@@ -1061,11 +1127,12 @@ export function ProfileCard({
                   id="custom-status-input"
                   type="text"
                   maxLength={80}
+                  disabled={savingProfile}
                   value={draftStatusText}
                   onChange={(e) => setDraftStatusText(e.target.value)}
                   placeholder="¿Qué estás haciendo?"
                   autoFocus
-                  className="w-full rounded-xl border border-edge bg-app px-3.5 py-2.5 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                  className="w-full rounded-xl border border-edge bg-app px-3.5 py-2.5 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
 
@@ -1075,7 +1142,11 @@ export function ProfileCard({
                     type="button"
                     onClick={handleClearStatusText}
                     disabled={savingProfile}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-edge bg-app px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 transition-colors hover:bg-rose-500/10 disabled:opacity-50"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border border-edge bg-app px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 transition-colors ${
+                      savingProfile
+                        ? "cursor-not-allowed opacity-45"
+                        : "cursor-pointer hover:bg-rose-500/10"
+                    }`}
                   >
                     <svg
                       className="h-3.5 w-3.5"
@@ -1099,15 +1170,24 @@ export function ProfileCard({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={savingProfile}
                     onClick={() => setStatusModalOpen(false)}
-                    className="rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+                    className={`rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink transition-colors ${
+                      savingProfile
+                        ? "cursor-not-allowed opacity-45"
+                        : "cursor-pointer hover:bg-surface-hover"
+                    }`}
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+                    className={`rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors ${
+                      savingProfile
+                        ? "cursor-not-allowed opacity-45"
+                        : "cursor-pointer hover:bg-accent-hover"
+                    }`}
                   >
                     {savingProfile ? "Guardando..." : "Guardar"}
                   </button>
@@ -1121,8 +1201,8 @@ export function ProfileCard({
       {/* Dock inferior estilo Discord */}
       {collapsed ? (
         <div
-          onMouseEnter={() => setDockHovered(true)}
-          onMouseLeave={() => setDockHovered(false)}
+          onPointerEnter={() => setDockHovered(true)}
+          onPointerLeave={() => setDockHovered(false)}
           onFocus={() => setDockHovered(true)}
           onBlur={() => setDockHovered(false)}
           className="flex flex-col items-center gap-2"
@@ -1133,7 +1213,7 @@ export function ProfileCard({
             title={`${user.username} · ${statusMeta.label}${
               statusText ? ` (${statusText})` : ""
             }`}
-            className="rounded-full p-0.5 transition-colors hover:bg-surface-hover"
+            className="cursor-pointer rounded-full p-0.5 transition-colors hover:bg-surface-hover"
           >
             {renderDockAvatarWithBadge("h-9 w-9", "h-2.5 w-2.5", "text-xs")}
           </button>
@@ -1143,7 +1223,7 @@ export function ProfileCard({
             onClick={onNavigate}
             title="Configuración"
             aria-label="Configuración"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-all duration-150 hover:bg-surface-hover hover:text-ink"
           >
             <svg
               className="h-4 w-4"
@@ -1159,17 +1239,17 @@ export function ProfileCard({
         </div>
       ) : (
         <div
-          onMouseEnter={() => setDockHovered(true)}
-          onMouseLeave={() => setDockHovered(false)}
+          onPointerEnter={() => setDockHovered(true)}
+          onPointerLeave={() => setDockHovered(false)}
           onFocus={() => setDockHovered(true)}
           onBlur={() => setDockHovered(false)}
-          className="flex items-center justify-between gap-1.5 rounded-xl border border-edge bg-app p-1.5"
+          className="flex items-center justify-between gap-1.5 rounded-xl border border-edge bg-app p-1.5 transition-colors hover:border-edge/90"
         >
           <button
             type="button"
             onClick={() => setPopoverOpen((prev) => !prev)}
             aria-expanded={popoverOpen}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-surface-hover"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-surface-hover"
           >
             {renderDockAvatarWithBadge("h-8 w-8", "h-2.5 w-2.5", "text-xs")}
 
@@ -1188,7 +1268,7 @@ export function ProfileCard({
             onClick={onNavigate}
             title="Configuración"
             aria-label="Configuración"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
           >
             <svg
               className="h-4 w-4"

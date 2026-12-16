@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { FoldersExplorer, type ExplorerFolder, type ExplorerFile } from "./components/FoldersExplorer";
+import {
+  FoldersExplorer,
+  type ExplorerFolder,
+  type ExplorerFile,
+} from "./components/FoldersExplorer";
 
 export const metadata: Metadata = {
   title: "Archivos y Carpetas — Drivelaeht",
@@ -61,14 +65,22 @@ async function FoldersPageContent() {
     createdAt: file.createdAt ? new Date(file.createdAt).toISOString() : undefined,
   }));
 
-  return <FoldersExplorer initialFolders={folders} initialFiles={files} />;
+  return (
+    <div className="cursor-default">
+      <FoldersExplorer initialFolders={folders} initialFiles={files} />
+    </div>
+  );
 }
 
 export default function FoldersPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-6xl px-4 py-8 text-xs sm:text-sm text-muted">
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto max-w-6xl cursor-wait px-4 py-8 text-xs sm:text-sm text-muted"
+        >
           Cargando archivos y carpetas...
         </div>
       }

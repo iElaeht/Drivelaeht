@@ -2,6 +2,7 @@
 
 import {
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -26,6 +27,14 @@ type ExtendedUser = SidebarUser & {
   createdAt?: string | Date | null;
 };
 
+type MediaKindChoice = "image" | "gif";
+
+interface SideMenuPosition {
+  top: number;
+  left: number;
+  width: number;
+}
+
 const STATUS_MAP: Record<
   UserPresenceStatus,
   { label: string; color: string }
@@ -38,6 +47,8 @@ const STATUS_MAP: Record<
 };
 
 const CARTEL_MINIMAL_SWATCHES = ["#7c3aed", "#daffb6", "#38bdf8", "#f472b6"];
+const SIDE_MENU_WIDTH = 216;
+const SIDE_MENU_GAP = 10;
 
 function normalizePresenceStatus(
   raw: string | null | undefined
@@ -84,7 +95,6 @@ function parseInlineTokens(line: string, lineKey: string): ReactNode[] {
   let tokenIdx = 0;
 
   while (cursor < line.length) {
-    // Negrita: **texto**
     if (line.startsWith("**", cursor)) {
       const closeIdx = line.indexOf("**", cursor + 2);
       if (closeIdx > cursor + 2) {
@@ -99,7 +109,6 @@ function parseInlineTokens(line: string, lineKey: string): ReactNode[] {
       }
     }
 
-    // Subrayado: <u>texto</u>
     if (line.startsWith("<u>", cursor)) {
       const closeIdx = line.indexOf("</u>", cursor + 3);
       if (closeIdx > cursor + 3) {
@@ -117,7 +126,6 @@ function parseInlineTokens(line: string, lineKey: string): ReactNode[] {
       }
     }
 
-    // Tachado: ~~texto~~
     if (line.startsWith("~~", cursor)) {
       const closeIdx = line.indexOf("~~", cursor + 2);
       if (closeIdx > cursor + 2) {
@@ -132,7 +140,6 @@ function parseInlineTokens(line: string, lineKey: string): ReactNode[] {
       }
     }
 
-    // Código inline: `texto`
     if (line[cursor] === "`") {
       const closeIdx = line.indexOf("`", cursor + 1);
       if (closeIdx > cursor + 1) {
@@ -150,7 +157,6 @@ function parseInlineTokens(line: string, lineKey: string): ReactNode[] {
       }
     }
 
-    // Cursiva / Itálica: _texto_
     if (line[cursor] === "_") {
       const closeIdx = line.indexOf("_", cursor + 1);
       if (closeIdx > cursor + 1) {
@@ -165,7 +171,6 @@ function parseInlineTokens(line: string, lineKey: string): ReactNode[] {
       }
     }
 
-    // Texto normal hasta el próximo posible marcador
     let nextSpecial = line.length;
     for (let i = cursor + 1; i < line.length; i++) {
       const ch = line[i];
@@ -216,6 +221,29 @@ function renderFormattedBio(text: string): ReactNode {
   });
 }
 
+function computeSideMenuPosition(rect: DOMRect): SideMenuPosition {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const menuWidth = Math.min(SIDE_MENU_WIDTH, vw - 24);
+  const estimatedHeight = 164;
+
+  const canPlaceRight = rect.right + SIDE_MENU_GAP + menuWidth <= vw - 12;
+  const canPlaceLeft = rect.left - SIDE_MENU_GAP - menuWidth >= 12;
+
+  let left: number;
+  if (canPlaceRight) {
+    left = rect.right + SIDE_MENU_GAP;
+  } else if (canPlaceLeft) {
+    left = rect.left - SIDE_MENU_GAP - menuWidth;
+  } else {
+    left = Math.max(12, Math.min(vw - menuWidth - 12, rect.right - menuWidth));
+  }
+
+  const top = Math.max(12, Math.min(vh - estimatedHeight - 12, rect.top));
+
+  return { top, left, width: menuWidth };
+}
+
 function ProfileEditModalContent({
   user,
   initialMediaTarget = null,
@@ -243,22 +271,32 @@ function ProfileEditModalContent({
   const [editingBio, setEditingBio] = useState(false);
   const bioTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const bannerBoxRef = useRef<HTMLDivElement | null>(null);
+  const avatarBoxRef = useRef<HTMLDivElement | null>(null);
 
   const [bannerColor, setBannerColor] = useState(initialBannerColor);
 
   const [avatarDraft, setAvatarDraft] = useState<MediaDraft>({ mode: "keep" });
   const [bannerDraft, setBannerDraft] = useState<MediaDraft>({ mode: "keep" });
 
-  const [mediaMenuTarget, setMediaMenuTarget] = useState<
-    "avatar" | "banner" | null
-  >(null);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
+
+  const [mediaMenu, setMediaMenu] = useState<{
+    target: "avatar" | "banner";
+    pos: SideMenuPosition;
+  } | null>(null);
+
   const [previewMedia, setPreviewMedia] = useState<{
     title: string;
     url: string;
     isAvatar: boolean;
   } | null>(null);
-  const [mediaTarget, setMediaTarget] = useState<"avatar" | "banner" | null>(
-    initialMediaTarget
+
+  const [mediaPickerState, setMediaPickerState] = useState<{
+    target: "avatar" | "banner";
+    kind: MediaKindChoice;
+  } | null>(
+    initialMediaTarget ? { target: initialMediaTarget, kind: "image" } : null
   );
 
   const [saving, setSaving] = useState(false);
@@ -297,6 +335,40 @@ function ProfileEditModalContent({
       });
     }
   }, [editingBio]);
+
+  const updateActiveMenuPosition = useCallback(() => {
+    setMediaMenu((prev) => {
+      if (!prev) return null;
+      const anchor =
+        prev.target === "banner" ? bannerBoxRef.current : avatarBoxRef.current;
+      if (!anchor) return null;
+      return {
+        target: prev.target,
+        pos: computeSideMenuPosition(anchor.getBoundingClientRect()),
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!mediaMenu) return;
+
+    function handleResize() {
+      updateActiveMenuPosition();
+    }
+
+    function handleScroll() {
+      setMediaMenu(null);
+    }
+
+    window.addEventListener("resize", handleResize);
+    const scroller = scrollBodyRef.current;
+    scroller?.addEventListener("scroll", handleScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      scroller?.removeEventListener("scroll", handleScroll);
+    };
+  }, [mediaMenu, updateActiveMenuPosition]);
 
   const displayedAvatarUrl = useMemo(() => {
     if (avatarDraft.mode === "set") return avatarDraft.previewUrl;
@@ -468,22 +540,32 @@ function ProfileEditModalContent({
   }
 
   function handleMediaSlotClick(target: "avatar" | "banner") {
-    const hasImage =
-      target === "avatar"
-        ? Boolean(displayedAvatarUrl)
-        : Boolean(displayedBannerUrl);
+    const anchor =
+      target === "banner" ? bannerBoxRef.current : avatarBoxRef.current;
 
-    if (!hasImage) {
-      setMediaMenuTarget(null);
-      setMediaTarget(target);
-      return;
+    setMediaMenu((prev) => {
+      if (prev?.target === target) return null;
+      if (!anchor) return null;
+      return {
+        target,
+        pos: computeSideMenuPosition(anchor.getBoundingClientRect()),
+      };
+    });
+  }
+
+  function handleRemoveFromMenu(target: "avatar" | "banner") {
+    setMediaMenu(null);
+    if (target === "banner") {
+      revokeDraftUrl(bannerDraft);
+      setBannerDraft(initialBannerUrl ? { mode: "remove" } : { mode: "keep" });
+    } else {
+      revokeDraftUrl(avatarDraft);
+      setAvatarDraft(initialAvatarUrl ? { mode: "remove" } : { mode: "keep" });
     }
-
-    setMediaMenuTarget((prev) => (prev === target ? null : target));
   }
 
   useEffect(() => {
-    if (mediaTarget || previewMedia) return;
+    if (mediaPickerState || previewMedia) return;
 
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -497,8 +579,8 @@ function ProfileEditModalContent({
           closeBioEditorWithoutSaving();
           return;
         }
-        if (mediaMenuTarget) {
-          setMediaMenuTarget(null);
+        if (mediaMenu) {
+          setMediaMenu(null);
           return;
         }
         if (saving) return;
@@ -611,6 +693,9 @@ function ProfileEditModalContent({
     ? bannerColor.trim()
     : "#7c3aed";
 
+  const hasCurrentBanner = Boolean(displayedBannerUrl);
+  const hasCurrentAvatar = Boolean(displayedAvatarUrl);
+
   return (
     <>
       <style>{`
@@ -635,8 +720,8 @@ function ProfileEditModalContent({
           if (editingBio) {
             closeBioEditorWithoutSaving();
           }
-          if (mediaMenuTarget) {
-            setMediaMenuTarget(null);
+          if (mediaMenu) {
+            setMediaMenu(null);
             return;
           }
           handleRequestClose();
@@ -653,7 +738,7 @@ function ProfileEditModalContent({
               if (editingBio) {
                 closeBioEditorWithoutSaving();
               }
-              if (mediaMenuTarget) setMediaMenuTarget(null);
+              if (mediaMenu) setMediaMenu(null);
             }}
             className="flex max-h-[82vh] w-full flex-col overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
           >
@@ -668,9 +753,18 @@ function ProfileEditModalContent({
               </div>
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleRequestClose}
+                onPointerEnter={() => setHoveredControl("modal-close")}
+                onPointerLeave={() => setHoveredControl(null)}
                 aria-label="Cerrar modal"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors ${
+                  saving
+                    ? "cursor-not-allowed opacity-45"
+                    : hoveredControl === "modal-close"
+                      ? "cursor-pointer bg-surface-hover text-ink"
+                      : "cursor-pointer hover:bg-surface-hover hover:text-ink"
+                }`}
               >
                 ✕
               </button>
@@ -679,14 +773,20 @@ function ProfileEditModalContent({
             <form
               id="profile-edit-form"
               onSubmit={handleSubmit}
-              ref={scrollBodyRef}
-              className="flex flex-1 flex-col overflow-y-auto"
+              className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="space-y-4 p-5">
+          <div
+            ref={scrollBodyRef}
+            className="flex flex-1 flex-col overflow-y-auto"
+          >
+            <div className="space-y-4 p-5">
                 {/* Tarjeta visual */}
-                <div className="overflow-visible rounded-2xl border border-edge bg-app">
+                <div className="rounded-2xl border border-edge bg-app">
                   {/* Cartel / Banner */}
-                  <div className="relative h-28 w-full rounded-t-2xl border-b border-edge">
+                  <div
+                    ref={bannerBoxRef}
+                    className="relative h-28 w-full rounded-t-2xl border-b border-edge"
+                  >
                     <div
                       role="button"
                       tabIndex={0}
@@ -701,10 +801,10 @@ function ProfileEditModalContent({
                           handleMediaSlotClick("banner");
                         }
                       }}
+                      onPointerEnter={() => setHoveredControl("banner-slot")}
+                      onPointerLeave={() => setHoveredControl(null)}
                       aria-label={
-                        displayedBannerUrl
-                          ? "Opciones de cartel"
-                          : "Subir cartel"
+                        hasCurrentBanner ? "Opciones de banner" : "Subir banner"
                       }
                       className="group relative h-full w-full cursor-pointer overflow-hidden rounded-t-2xl focus:outline-none"
                     >
@@ -714,7 +814,9 @@ function ProfileEditModalContent({
                             ? { backgroundColor: bannerColor }
                             : undefined
                         }
-                        className={`h-full w-full ${
+                        className={`h-full w-full transition-transform duration-200 ${
+                          hoveredControl === "banner-slot" ? "scale-[1.01]" : ""
+                        } ${
                           !displayedBannerUrl && !bannerColor
                             ? "bg-gradient-to-r from-accent/40 via-accent-soft to-surface"
                             : ""
@@ -729,7 +831,13 @@ function ProfileEditModalContent({
                         )}
                       </div>
 
-                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/55 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                      <div
+                        className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/55 transition-opacity duration-200 ${
+                          hoveredControl === "banner-slot"
+                            ? "opacity-100"
+                            : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                        }`}
+                      >
                         <svg
                           className="h-5 w-5 text-white"
                           viewBox="0 0 24 24"
@@ -737,7 +845,7 @@ function ProfileEditModalContent({
                           stroke="currentColor"
                           strokeWidth="2"
                         >
-                          {displayedBannerUrl ? (
+                          {hasCurrentBanner ? (
                             <>
                               <path d="M12 20h9" />
                               <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -751,59 +859,32 @@ function ProfileEditModalContent({
                           )}
                         </svg>
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                          {displayedBannerUrl ? "Opciones" : "Subir cartel"}
+                          {hasCurrentBanner ? "Opciones" : "Subir banner"}
                         </span>
                       </div>
                     </div>
-
-                    {mediaMenuTarget === "banner" && displayedBannerUrl && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute top-3 right-3 z-30 w-44 rounded-xl border border-edge bg-surface p-1 shadow-xl"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaMenuTarget(null);
-                            setMediaTarget("banner");
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
-                        >
-                          <span>Editar Cartel</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaMenuTarget(null);
-                            setPreviewMedia({
-                              title: "Vista previa del cartel",
-                              url: displayedBannerUrl,
-                              isAvatar: false,
-                            });
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
-                        >
-                          <span>Ver Vista previa</span>
-                        </button>
-                      </div>
-                    )}
                   </div>
 
                   <div className="px-4 pb-4">
                     <div className="-mt-12 flex items-end justify-between gap-3">
-                      <div className="relative h-24 w-24 shrink-0">
+                      <div
+                        ref={avatarBoxRef}
+                        className="relative h-24 w-24 shrink-0"
+                      >
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleMediaSlotClick("avatar");
                           }}
+                          onPointerEnter={() => setHoveredControl("avatar-slot")}
+                          onPointerLeave={() => setHoveredControl(null)}
                           aria-label={
-                            displayedAvatarUrl
-                              ? "Opciones de avatar"
-                              : "Subir avatar"
+                            hasCurrentAvatar ? "Opciones de avatar" : "Subir avatar"
                           }
-                          className="group relative h-24 w-24 overflow-hidden rounded-full border-4 border-app bg-surface text-left focus:outline-none"
+                          className={`group relative h-24 w-24 cursor-pointer overflow-hidden rounded-full border-4 border-app bg-surface text-left transition-transform duration-150 focus:outline-none ${
+                            hoveredControl === "avatar-slot" ? "scale-[1.03]" : ""
+                          }`}
                         >
                           <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-accent-soft font-mono text-xl font-bold text-accent">
                             {displayedAvatarUrl ? (
@@ -817,7 +898,13 @@ function ProfileEditModalContent({
                             )}
                           </div>
 
-                          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-full bg-black/60 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                          <div
+                            className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-full bg-black/60 transition-opacity duration-200 ${
+                              hoveredControl === "avatar-slot"
+                                ? "opacity-100"
+                                : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                            }`}
+                          >
                             <svg
                               className="h-4 w-4 text-white"
                               viewBox="0 0 24 24"
@@ -825,7 +912,7 @@ function ProfileEditModalContent({
                               stroke="currentColor"
                               strokeWidth="2"
                             >
-                              {displayedAvatarUrl ? (
+                              {hasCurrentAvatar ? (
                                 <>
                                   <path d="M12 20h9" />
                                   <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -839,7 +926,7 @@ function ProfileEditModalContent({
                               )}
                             </svg>
                             <span className="font-mono text-[9px] font-semibold uppercase tracking-wide text-white">
-                              {displayedAvatarUrl ? "Opciones" : "Subir"}
+                              {hasCurrentAvatar ? "Opciones" : "Subir"}
                             </span>
                           </div>
                         </button>
@@ -849,38 +936,6 @@ function ProfileEditModalContent({
                           style={{ backgroundColor: activeStatus.color }}
                           className="pointer-events-none bottom-1 right-1 z-10 h-5 w-5 rounded-full border-4 border-app shadow-sm absolute"
                         />
-
-                        {mediaMenuTarget === "avatar" && displayedAvatarUrl && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="absolute top-full left-0 z-30 mt-2 w-44 rounded-xl border border-edge bg-surface p-1 shadow-xl"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMediaMenuTarget(null);
-                                setMediaTarget("avatar");
-                              }}
-                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
-                            >
-                              <span>Editar Avatar</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMediaMenuTarget(null);
-                                setPreviewMedia({
-                                  title: "Vista previa del avatar",
-                                  url: displayedAvatarUrl,
-                                  isAvatar: true,
-                                });
-                              }}
-                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
-                            >
-                              <span>Ver Vista previa</span>
-                            </button>
-                          </div>
-                        )}
                       </div>
 
                       <div className="flex flex-col items-end gap-1 pt-12 text-right">
@@ -904,10 +959,14 @@ function ProfileEditModalContent({
                           e.stopPropagation();
                           if (!editingBio) setEditingBio(true);
                         }}
+                        onPointerEnter={() => setHoveredControl("bio-box")}
+                        onPointerLeave={() => setHoveredControl(null)}
                         className={`group relative rounded-xl transition-colors ${
                           editingBio
                             ? "py-0.5"
-                            : "-mx-2 px-2 py-1.5 cursor-pointer hover:bg-surface-hover/70"
+                            : hoveredControl === "bio-box"
+                              ? "-mx-2 cursor-pointer bg-surface-hover/70 px-2 py-1.5"
+                              : "-mx-2 cursor-pointer px-2 py-1.5 hover:bg-surface-hover/70"
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -916,7 +975,13 @@ function ProfileEditModalContent({
                           </p>
 
                           {!editingBio ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted opacity-0 transition-opacity group-hover:opacity-100">
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-medium text-muted transition-opacity ${
+                                hoveredControl === "bio-box"
+                                  ? "opacity-100"
+                                  : "opacity-0 group-hover:opacity-100"
+                              }`}
+                            >
                               <svg
                                 className="h-3 w-3"
                                 viewBox="0 0 24 24"
@@ -942,7 +1007,7 @@ function ProfileEditModalContent({
                                 }
                                 title="Negrita (Ctrl+B)"
                                 aria-label="Negrita"
-                                className="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-extrabold text-ink transition-colors hover:bg-surface-hover"
+                                className="inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-md px-1.5 text-xs font-extrabold text-ink transition-colors hover:bg-surface-hover"
                               >
                                 B
                               </button>
@@ -952,7 +1017,7 @@ function ProfileEditModalContent({
                                 onClick={() => wrapSelectionWithMarkers("_", "_")}
                                 title="Cursiva (Ctrl+I)"
                                 aria-label="Cursiva"
-                                className="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 font-serif text-xs italic text-ink transition-colors hover:bg-surface-hover"
+                                className="inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-md px-1.5 font-serif text-xs italic text-ink transition-colors hover:bg-surface-hover"
                               >
                                 I
                               </button>
@@ -964,7 +1029,7 @@ function ProfileEditModalContent({
                                 }
                                 title="Subrayado (Ctrl+U)"
                                 aria-label="Subrayado"
-                                className="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs underline text-ink transition-colors hover:bg-surface-hover"
+                                className="inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-md px-1.5 text-xs underline text-ink transition-colors hover:bg-surface-hover"
                               >
                                 U
                               </button>
@@ -976,7 +1041,7 @@ function ProfileEditModalContent({
                                 }
                                 title="Tachado (Ctrl+Shift+X)"
                                 aria-label="Tachado"
-                                className="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs line-through text-ink transition-colors hover:bg-surface-hover"
+                                className="inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-md px-1.5 text-xs line-through text-ink transition-colors hover:bg-surface-hover"
                               >
                                 S
                               </button>
@@ -989,7 +1054,7 @@ function ProfileEditModalContent({
                                 onClick={applyQuotePrefix}
                                 title="Cita / Comillas"
                                 aria-label="Cita o comillas"
-                                className="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 font-mono text-xs font-bold text-ink transition-colors hover:bg-surface-hover"
+                                className="inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-md px-1.5 font-mono text-xs font-bold text-ink transition-colors hover:bg-surface-hover"
                               >
                                 “”
                               </button>
@@ -1001,7 +1066,7 @@ function ProfileEditModalContent({
                                 }
                                 title="Código"
                                 aria-label="Código"
-                                className="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 font-mono text-[10px] font-semibold text-ink transition-colors hover:bg-surface-hover"
+                                className="inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-md px-1.5 font-mono text-[10px] font-semibold text-ink transition-colors hover:bg-surface-hover"
                               >
                                 &lt;/&gt;
                               </button>
@@ -1059,7 +1124,7 @@ function ProfileEditModalContent({
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge bg-app px-3.5 py-2.5">
                   <label
                     htmlFor="profile-cartel-color"
-                    className="text-xs font-semibold text-ink"
+                    className="cursor-pointer text-xs font-semibold text-ink"
                   >
                     Color de cartel
                   </label>
@@ -1071,9 +1136,17 @@ function ProfileEditModalContent({
                           key={swatch}
                           type="button"
                           onClick={() => setBannerColor(swatch)}
+                          onPointerEnter={() =>
+                            setHoveredControl(`swatch-${swatch}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           aria-label={`Color ${swatch}`}
                           style={{ backgroundColor: swatch }}
-                          className={`h-3.5 w-3.5 rounded-full border transition-transform hover:scale-110 ${
+                          className={`h-3.5 w-3.5 cursor-pointer rounded-full border transition-transform duration-150 ${
+                            hoveredControl === `swatch-${swatch}`
+                              ? "scale-115"
+                              : "hover:scale-110"
+                          } ${
                             bannerColor.toLowerCase() === swatch.toLowerCase()
                               ? "border-white ring-2 ring-accent"
                               : "border-edge"
@@ -1087,7 +1160,7 @@ function ProfileEditModalContent({
                       aria-label="Selector de color de cartel"
                       value={validHexBanner}
                       onChange={(e) => setBannerColor(e.target.value)}
-                      className="h-7 w-7 cursor-pointer rounded-lg border border-edge bg-surface p-0.5"
+                      className="h-7 w-7 cursor-pointer rounded-lg border border-edge bg-surface p-0.5 transition-transform duration-150 hover:scale-105"
                     />
 
                     <input
@@ -1103,7 +1176,7 @@ function ProfileEditModalContent({
                       <button
                         type="button"
                         onClick={() => setBannerColor("")}
-                        className="text-[11px] text-muted transition-colors hover:text-ink"
+                        className="cursor-pointer text-[11px] text-muted transition-colors hover:text-ink hover:underline"
                       >
                         Limpiar
                       </button>
@@ -1116,6 +1189,7 @@ function ProfileEditModalContent({
                     {error}
                   </p>
                 )}
+              </div>
               </div>
             </form>
           </div>
@@ -1132,7 +1206,15 @@ function ProfileEditModalContent({
                   type="button"
                   disabled={saving}
                   onClick={handleResetDrafts}
-                  className="rounded-xl border border-edge bg-app px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
+                  onPointerEnter={() => setHoveredControl("draft-reset")}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`rounded-xl border border-edge bg-app px-3.5 py-1.5 text-xs font-medium text-ink transition-colors ${
+                    saving
+                      ? "cursor-not-allowed opacity-45"
+                      : hoveredControl === "draft-reset"
+                        ? "cursor-pointer bg-surface-hover"
+                        : "cursor-pointer hover:bg-surface-hover"
+                  }`}
                 >
                   Reiniciar
                 </button>
@@ -1141,7 +1223,15 @@ function ProfileEditModalContent({
                   type="submit"
                   form="profile-edit-form"
                   disabled={saving}
-                  className={`rounded-xl bg-accent px-4 py-1.5 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 ${
+                  onPointerEnter={() => setHoveredControl("draft-save")}
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`rounded-xl bg-accent px-4 py-1.5 text-xs font-semibold text-accent-fg transition-all duration-150 ${
+                    saving
+                      ? "cursor-not-allowed opacity-45"
+                      : hoveredControl === "draft-save"
+                        ? "cursor-pointer bg-accent-hover shadow-sm"
+                        : "cursor-pointer hover:bg-accent-hover"
+                  } ${
                     showSaveShake
                       ? "profile-save-shake border-2 border-rose-500 ring-2 ring-rose-500/40"
                       : "border border-transparent"
@@ -1155,7 +1245,135 @@ function ProfileEditModalContent({
         </div>
       </div>
 
-      {/* Modal limpio para "Ver Vista previa" */}
+      {/* Menú lateral unificado para Banner o Avatar (fuera de contenedores con overflow) */}
+      {mediaMenu && (
+        <div
+          data-profile-submodal="true"
+          role="menu"
+          aria-label={
+            mediaMenu.target === "banner"
+              ? "Opciones de banner"
+              : "Opciones de avatar"
+          }
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            top: `${mediaMenu.pos.top}px`,
+            left: `${mediaMenu.pos.left}px`,
+            width: `${mediaMenu.pos.width}px`,
+          }}
+          className="fixed z-[75] rounded-xl border border-edge bg-surface p-1 shadow-2xl"
+        >
+          {mediaMenu.target === "banner" ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMediaMenu(null);
+                  setMediaPickerState({ target: "banner", kind: "image" });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-all duration-150 hover:translate-x-0.5 hover:bg-surface-hover"
+              >
+                <span>
+                  {hasCurrentBanner ? "Editar Banner" : "Subir Banner"}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMediaMenu(null);
+                  setMediaPickerState({ target: "banner", kind: "gif" });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-all duration-150 hover:translate-x-0.5 hover:bg-surface-hover"
+              >
+                <span>Subir Gif Banner</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!hasCurrentBanner}
+                onClick={() => handleRemoveFromMenu("banner")}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 transition-all duration-150 hover:translate-x-0.5 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-x-0"
+              >
+                <span>Eliminar Banner</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!displayedBannerUrl}
+                onClick={() => {
+                  if (!displayedBannerUrl) return;
+                  setMediaMenu(null);
+                  setPreviewMedia({
+                    title: "Vista previa del banner",
+                    url: displayedBannerUrl,
+                    isAvatar: false,
+                  });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-all duration-150 hover:translate-x-0.5 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-x-0"
+              >
+                <span>Ver Vista Previa</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMediaMenu(null);
+                  setMediaPickerState({ target: "avatar", kind: "image" });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-all duration-150 hover:translate-x-0.5 hover:bg-surface-hover"
+              >
+                <span>
+                  {hasCurrentAvatar ? "Editar Avatar" : "Subir Avatar"}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMediaMenu(null);
+                  setMediaPickerState({ target: "avatar", kind: "gif" });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-all duration-150 hover:translate-x-0.5 hover:bg-surface-hover"
+              >
+                <span>Subir Gif Avatar</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!hasCurrentAvatar}
+                onClick={() => handleRemoveFromMenu("avatar")}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 transition-all duration-150 hover:translate-x-0.5 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-x-0"
+              >
+                <span>Eliminar Avatar</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!displayedAvatarUrl}
+                onClick={() => {
+                  if (!displayedAvatarUrl) return;
+                  setMediaMenu(null);
+                  setPreviewMedia({
+                    title: "Vista previa del avatar",
+                    url: displayedAvatarUrl,
+                    isAvatar: true,
+                  });
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-all duration-150 hover:translate-x-0.5 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-x-0"
+              >
+                <span>Ver Vista Previa</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Modal limpio para "Ver Vista Previa" */}
       {previewMedia && (
         <div
           data-profile-submodal="true"
@@ -1163,11 +1381,11 @@ function ProfileEditModalContent({
           aria-modal="true"
           aria-label={previewMedia.title}
           onClick={() => setPreviewMedia(null)}
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[80] flex cursor-pointer items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
+            className="w-full max-w-lg cursor-default overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-edge px-4 py-3">
               <h3 className="text-sm font-bold text-ink">
@@ -1177,7 +1395,7 @@ function ProfileEditModalContent({
                 type="button"
                 onClick={() => setPreviewMedia(null)}
                 aria-label="Cerrar vista previa"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink"
               >
                 ✕
               </button>
@@ -1203,15 +1421,19 @@ function ProfileEditModalContent({
       )}
 
       <MediaPickerModal
-        open={mediaTarget !== null}
-        target={mediaTarget ?? "avatar"}
+        open={mediaPickerState !== null}
+        target={mediaPickerState?.target ?? "avatar"}
+        preferredKind={mediaPickerState?.kind ?? null}
         currentUrl={
-          mediaTarget === "banner" ? displayedBannerUrl : displayedAvatarUrl
+          (mediaPickerState?.target ?? "avatar") === "banner"
+            ? displayedBannerUrl
+            : displayedAvatarUrl
         }
         username={user.username}
-        onClose={() => setMediaTarget(null)}
+        onClose={() => setMediaPickerState(null)}
         onApplyDraft={(nextFile) => {
-          if (mediaTarget === "banner") {
+          const activeTarget = mediaPickerState?.target ?? "avatar";
+          if (activeTarget === "banner") {
             revokeDraftUrl(bannerDraft);
             if (!nextFile) {
               setBannerDraft(
@@ -1224,7 +1446,7 @@ function ProfileEditModalContent({
                 previewUrl: URL.createObjectURL(nextFile),
               });
             }
-          } else if (mediaTarget === "avatar") {
+          } else {
             revokeDraftUrl(avatarDraft);
             if (!nextFile) {
               setAvatarDraft(

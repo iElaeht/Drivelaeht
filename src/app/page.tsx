@@ -8,6 +8,12 @@ export const metadata: Metadata = {
   title: "DriveElaeht | Oficial Web",
 };
 
+const CARD_BASE_CLASS =
+  "group rounded-2xl border border-edge bg-surface transition-all duration-150 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover/65 hover:shadow-md";
+
+const ICON_BOX_CLASS =
+  "flex shrink-0 items-center justify-center rounded-xl border border-edge bg-app transition-transform duration-150 group-hover:scale-105";
+
 const HERO_HIGHLIGHTS = [
   {
     label: "Aislamiento por cuenta",
@@ -51,8 +57,8 @@ const SYSTEM_PILLARS = [
     icon: (
       <svg className="h-5 w-5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <ellipse cx="12" cy="5" rx="9" ry="3" />
-        <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-        <path d="M3 12a9 3 0 0 0 18 0" />
+        <path d="M3 5v14a9 9 0 0 0 18 0V5" />
+        <path d="M3 12a9 9 0 0 0 18 0" />
       </svg>
     ),
   },
@@ -236,7 +242,7 @@ export default function HomePage() {
       <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 my-12 sm:my-16 space-y-20 sm:space-y-24">
         <section className="space-y-8 animate-fade-in-up">
           <div className="max-w-3xl space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono bg-accent-soft text-accent border border-accent/30">
+            <div className="inline-flex cursor-default select-none items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 font-mono text-xs text-accent transition-all duration-150 hover:border-accent/55 hover:bg-accent/15">
               <span className="h-1.5 w-1.5 rounded-full bg-accent" />
               <span>Almacenamiento privado y defensivo</span>
             </div>
@@ -258,16 +264,14 @@ export default function HomePage() {
             {HERO_HIGHLIGHTS.map((item) => (
               <div
                 key={item.label}
-                className="flex items-center gap-3.5 rounded-2xl border border-edge bg-surface px-4 py-3.5 transition-colors hover:bg-surface-hover/60"
+                className={`${CARD_BASE_CLASS} flex cursor-default items-center gap-3.5 px-4 py-3.5`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-app border border-edge">
-                  {item.icon}
-                </div>
+                <div className={`${ICON_BOX_CLASS} h-9 w-9`}>{item.icon}</div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-muted truncate">
+                  <p className="truncate font-mono text-[11px] uppercase tracking-wider text-muted">
                     {item.label}
                   </p>
-                  <p className="text-xs sm:text-sm font-semibold text-ink truncate">
+                  <p className="truncate text-xs sm:text-sm font-semibold text-ink transition-colors duration-150 group-hover:text-accent">
                     {item.value}
                   </p>
                 </div>
@@ -289,19 +293,19 @@ export default function HomePage() {
               {SYSTEM_PILLARS.map((pillar) => (
                 <article
                   key={pillar.title}
-                  className="rounded-2xl border border-edge bg-surface p-5 sm:p-6 transition-colors hover:bg-surface-hover/60 flex flex-col justify-between gap-4"
+                  className={`${CARD_BASE_CLASS} flex cursor-default flex-col justify-between gap-4 p-5 sm:p-6`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-app border border-edge">
+                        <div className={`${ICON_BOX_CLASS} h-9 w-9`}>
                           {pillar.icon}
                         </div>
-                        <h2 className="text-sm sm:text-base font-semibold">
+                        <h2 className="text-sm sm:text-base font-semibold transition-colors duration-150 group-hover:text-accent">
                           {pillar.title}
                         </h2>
                       </div>
-                      <span className="shrink-0 rounded-md bg-accent-secondary-soft border border-accent-secondary/25 px-2 py-0.5 font-mono text-[11px] text-accent-secondary">
+                      <span className="shrink-0 rounded-md border border-accent-secondary/25 bg-accent-secondary-soft px-2 py-0.5 font-mono text-[11px] text-accent-secondary transition-transform duration-150 group-hover:scale-105">
                         {pillar.tag}
                       </span>
                     </div>
@@ -311,13 +315,13 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <ul className="flex flex-wrap gap-2 pt-1 border-t border-edge/70">
+                  <ul className="flex flex-wrap gap-2 border-t border-edge/70 pt-1">
                     {pillar.details.map((detail) => (
                       <li
                         key={detail}
-                        className="inline-flex items-center gap-1.5 text-[11px] font-mono text-muted"
+                        className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted"
                       >
-                        <span className="h-1 w-1 rounded-full bg-accent" />
+                        <span className="h-1 w-1 rounded-full bg-accent transition-transform duration-150 group-hover:scale-125" />
                         <span>{detail}</span>
                       </li>
                     ))}
@@ -341,13 +345,15 @@ export default function HomePage() {
               {WORKSPACE_CAPABILITIES.map((cap) => (
                 <article
                   key={cap.title}
-                  className="rounded-2xl border border-edge bg-surface p-5 space-y-2.5 transition-colors hover:bg-surface-hover/60"
+                  className={`${CARD_BASE_CLASS} cursor-default space-y-2.5 p-5`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-app border border-edge">
+                    <div className={`${ICON_BOX_CLASS} h-8 w-8 rounded-lg`}>
                       {cap.icon}
                     </div>
-                    <h3 className="text-sm font-semibold">{cap.title}</h3>
+                    <h3 className="text-sm font-semibold transition-colors duration-150 group-hover:text-accent">
+                      {cap.title}
+                    </h3>
                   </div>
                   <p className="text-xs leading-relaxed text-muted">
                     {cap.description}
@@ -371,17 +377,17 @@ export default function HomePage() {
               {WORKFLOW_STEPS.map((item) => (
                 <article
                   key={item.step}
-                  className="rounded-2xl border border-edge bg-surface p-5 sm:p-6 space-y-3 transition-colors hover:bg-surface-hover/60"
+                  className={`${CARD_BASE_CLASS} cursor-default space-y-3 p-5 sm:p-6`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-secondary-soft border border-accent-secondary/35 font-mono text-xs font-bold text-accent-secondary">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-accent-secondary/35 bg-accent-secondary-soft font-mono text-xs font-bold text-accent-secondary transition-transform duration-150 group-hover:scale-105">
                       {item.step}
                     </span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-app border border-edge">
+                    <div className={`${ICON_BOX_CLASS} h-8 w-8 rounded-lg`}>
                       {item.icon}
                     </div>
                   </div>
-                  <h3 className="text-sm sm:text-base font-semibold">
+                  <h3 className="text-sm sm:text-base font-semibold transition-colors duration-150 group-hover:text-accent">
                     {item.title}
                   </h3>
                   <p className="text-xs sm:text-sm leading-relaxed text-muted">
@@ -406,11 +412,11 @@ export default function HomePage() {
               {FAQS.map((faq) => (
                 <article
                   key={faq.q}
-                  className="rounded-2xl border border-edge bg-surface p-5 sm:p-6 space-y-2.5 transition-colors hover:bg-surface-hover/60"
+                  className={`${CARD_BASE_CLASS} cursor-default space-y-2.5 p-5 sm:p-6`}
                 >
                   <div className="flex items-start gap-2.5">
                     <svg
-                      className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-accent transition-transform duration-150 group-hover:scale-110"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -420,11 +426,11 @@ export default function HomePage() {
                       <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
                       <path d="M12 17h.01" />
                     </svg>
-                    <h3 className="text-sm sm:text-base font-semibold">
+                    <h3 className="text-sm sm:text-base font-semibold transition-colors duration-150 group-hover:text-accent">
                       {faq.q}
                     </h3>
                   </div>
-                  <p className="text-xs sm:text-sm leading-relaxed text-muted pl-6.5">
+                  <p className="pl-6.5 text-xs sm:text-sm leading-relaxed text-muted">
                     {faq.a}
                   </p>
                 </article>

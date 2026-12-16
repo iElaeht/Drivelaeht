@@ -280,6 +280,7 @@ export default function LoginPage() {
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [submitting, setSubmitting] = useState(false);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
   const emailHelpers = getEmailDomainHelpers(email);
   const lockSecondsLeft = lockedUntil
@@ -457,9 +458,20 @@ export default function LoginPage() {
           <div className="flex items-center justify-between">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
+              onPointerEnter={() => setHoveredControl("back-home")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className="group inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
             >
-              <span aria-hidden="true">←</span>
+              <span
+                aria-hidden="true"
+                className={`transition-transform duration-150 ${
+                  hoveredControl === "back-home"
+                    ? "-translate-x-0.5"
+                    : "group-hover:-translate-x-0.5"
+                }`}
+              >
+                ←
+              </span>
               <span>Volver a Inicio</span>
             </Link>
           </div>
@@ -493,7 +505,7 @@ export default function LoginPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="email"
-              className="block text-xs font-medium text-ink"
+              className="block cursor-pointer text-xs font-medium text-ink"
             >
               Correo electrónico
             </label>
@@ -512,10 +524,14 @@ export default function LoginPage() {
               }}
               placeholder="correo@gmail.com"
               aria-invalid={Boolean(errors.email)}
-              className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors disabled:opacity-60 ${
+              className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+                isLocked
+                  ? "cursor-not-allowed opacity-60"
+                  : "cursor-text"
+              } ${
                 errors.email
                   ? "border-rose-400 focus:border-rose-400"
-                  : "border-edge focus:border-accent"
+                  : "border-edge hover:border-edge/90 focus:border-accent"
               }`}
             />
 
@@ -536,7 +552,7 @@ export default function LoginPage() {
                       setErrors((prev) => ({ ...prev, email: undefined }));
                     }
                   }}
-                  className="shrink-0 font-semibold text-accent hover:underline"
+                  className="shrink-0 cursor-pointer font-semibold text-accent hover:underline"
                 >
                   Corregir
                 </button>
@@ -559,7 +575,15 @@ export default function LoginPage() {
                             setErrors((prev) => ({ ...prev, email: undefined }));
                           }
                         }}
-                        className="rounded-lg border border-edge bg-app/80 px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+                        onPointerEnter={() =>
+                          setHoveredControl(`domain-${domain}`)
+                        }
+                        onPointerLeave={() => setHoveredControl(null)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-all duration-150 ${
+                          hoveredControl === `domain-${domain}`
+                            ? "-translate-y-0.5 border-accent bg-surface-hover text-ink"
+                            : "border-edge bg-app/80 text-muted hover:-translate-y-0.5 hover:border-accent hover:text-ink"
+                        }`}
                       >
                         {candidate}
                       </button>
@@ -583,13 +607,13 @@ export default function LoginPage() {
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="password"
-                className="block text-xs font-medium text-ink"
+                className="block cursor-pointer text-xs font-medium text-ink"
               >
                 Contraseña
               </label>
               <Link
                 href="/forgot-password"
-                className="text-xs font-medium text-accent-secondary hover:underline transition-colors"
+                className="cursor-pointer text-xs font-medium text-accent-secondary transition-colors hover:underline"
               >
                 ¿Olvidaste tu contraseña?
               </Link>
@@ -611,10 +635,14 @@ export default function LoginPage() {
                 }}
                 placeholder="••••••••"
                 aria-invalid={Boolean(errors.password)}
-                className={`w-full rounded-xl border bg-app py-2.5 pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors disabled:opacity-60 ${
+                className={`w-full rounded-xl border bg-app py-2.5 pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+                  isLocked
+                    ? "cursor-not-allowed opacity-60"
+                    : "cursor-text"
+                } ${
                   errors.password
                     ? "border-rose-400 focus:border-rose-400"
-                    : "border-edge focus:border-accent"
+                    : "border-edge hover:border-edge/90 focus:border-accent"
                 }`}
               />
 
@@ -622,9 +650,17 @@ export default function LoginPage() {
                 type="button"
                 disabled={isLocked}
                 onClick={() => setShowPassword((prev) => !prev)}
+                onPointerEnter={() => setHoveredControl("toggle-pass")}
+                onPointerLeave={() => setHoveredControl(null)}
                 aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted transition-colors hover:text-ink disabled:opacity-50"
+                className={`absolute inset-y-0 right-0 flex items-center pr-3 transition-colors ${
+                  isLocked
+                    ? "cursor-not-allowed opacity-50 text-muted"
+                    : hoveredControl === "toggle-pass"
+                      ? "cursor-pointer text-ink"
+                      : "cursor-pointer text-muted hover:text-ink"
+                }`}
               >
                 {showPassword ? (
                   <svg
@@ -668,7 +704,15 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitDisabled}
-            className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+            onPointerEnter={() => setHoveredControl("login-submit")}
+            onPointerLeave={() => setHoveredControl(null)}
+            className={`w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 ${
+              isSubmitDisabled
+                ? "cursor-not-allowed opacity-50"
+                : hoveredControl === "login-submit"
+                  ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-md shadow-accent/20"
+                  : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+            }`}
           >
             {submitting ? "Verificando..." : "Iniciar Sesión"}
           </button>
@@ -683,17 +727,32 @@ export default function LoginPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {OAUTH_PROVIDERS.map((provider) => (
-            <button
-              key={provider.id}
-              type="button"
-              aria-label={`Continuar con ${provider.name}`}
-              className="flex items-center justify-center gap-2.5 rounded-xl border border-edge bg-app px-3.5 py-2.5 text-xs font-medium text-ink transition-colors hover:border-accent/45 hover:bg-surface-hover"
-            >
-              {provider.icon}
-              <span className="truncate">{provider.name}</span>
-            </button>
-          ))}
+          {OAUTH_PROVIDERS.map((provider) => {
+            const isHovered = hoveredControl === `oauth-${provider.id}`;
+            return (
+              <button
+                key={provider.id}
+                type="button"
+                onPointerEnter={() => setHoveredControl(`oauth-${provider.id}`)}
+                onPointerLeave={() => setHoveredControl(null)}
+                aria-label={`Continuar con ${provider.name}`}
+                className={`group flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border bg-app px-3.5 py-2.5 text-xs font-medium text-ink transition-all duration-150 ${
+                  isHovered
+                    ? "-translate-y-0.5 border-accent/50 bg-surface-hover shadow-xs"
+                    : "border-edge hover:-translate-y-0.5 hover:border-accent/45 hover:bg-surface-hover"
+                }`}
+              >
+                <span
+                  className={`transition-transform duration-150 ${
+                    isHovered ? "scale-110" : "group-hover:scale-110"
+                  }`}
+                >
+                  {provider.icon}
+                </span>
+                <span className="truncate">{provider.name}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="pt-1 border-t border-edge/80 text-center text-xs text-muted">
@@ -701,7 +760,7 @@ export default function LoginPage() {
             ¿No tienes cuenta?{" "}
             <Link
               href="/register"
-              className="font-semibold text-accent hover:underline"
+              className="cursor-pointer font-semibold text-accent hover:underline"
             >
               Regístrate aquí
             </Link>

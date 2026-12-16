@@ -13,6 +13,9 @@ function getCopyrightRange(startYear = 2026): string {
 
 export function Footer() {
   const [copiedDiscord, setCopiedDiscord] = useState(false);
+  const [githubHovered, setGithubHovered] = useState(false);
+  const [discordHovered, setDiscordHovered] = useState(false);
+
   const yearRange = getCopyrightRange(2026);
   const discordHandle = "elaeht";
 
@@ -32,7 +35,7 @@ export function Footer() {
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-accent-soft border border-accent/30 font-mono text-[11px] font-bold text-accent">
+              <span className="inline-flex h-6 w-6 select-none items-center justify-center rounded-md bg-accent-soft border border-accent/30 font-mono text-[11px] font-bold text-accent">
                 DL
               </span>
               <span className="text-sm font-semibold tracking-tight text-ink">
@@ -53,10 +56,18 @@ export function Footer() {
               href="https://github.com/iElaeht"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-edge bg-app px-3.5 text-xs font-medium text-ink transition-colors hover:border-accent/50 hover:bg-surface-hover"
+              onPointerEnter={() => setGithubHovered(true)}
+              onPointerLeave={() => setGithubHovered(false)}
+              className={`inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-app px-3.5 text-xs font-medium text-ink transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                githubHovered
+                  ? "-translate-y-0.5 border-accent/60 bg-surface-hover shadow-sm"
+                  : "border-edge hover:-translate-y-0.5 hover:border-accent/50 hover:bg-surface-hover"
+              }`}
             >
               <svg
-                className="h-4 w-4 shrink-0 text-accent"
+                className={`h-4 w-4 shrink-0 text-accent transition-transform duration-150 ${
+                  githubHovered ? "scale-110" : ""
+                }`}
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 aria-hidden="true"
@@ -74,11 +85,21 @@ export function Footer() {
             <button
               type="button"
               onClick={handleCopyDiscord}
+              onPointerEnter={() => setDiscordHovered(true)}
+              onPointerLeave={() => setDiscordHovered(false)}
               title="Copiar usuario de Discord"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-edge bg-app px-3.5 text-xs font-medium text-ink transition-colors hover:border-accent-secondary/50 hover:bg-surface-hover"
+              className={`inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-app px-3.5 text-xs font-medium text-ink transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-secondary ${
+                copiedDiscord
+                  ? "-translate-y-0.5 border-accent-secondary/70 bg-surface-hover shadow-sm"
+                  : discordHovered
+                    ? "-translate-y-0.5 border-accent-secondary/60 bg-surface-hover shadow-sm"
+                    : "border-edge hover:-translate-y-0.5 hover:border-accent-secondary/50 hover:bg-surface-hover"
+              }`}
             >
               <svg
-                className="h-4 w-4 shrink-0 text-accent-secondary"
+                className={`h-4 w-4 shrink-0 text-accent-secondary transition-transform duration-150 ${
+                  discordHovered || copiedDiscord ? "scale-110" : ""
+                }`}
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 aria-hidden="true"
@@ -89,7 +110,13 @@ export function Footer() {
               <span className="font-mono font-semibold text-accent-secondary">
                 {discordHandle}
               </span>
-              <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted border border-edge">
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
+                  copiedDiscord
+                    ? "border-accent-secondary/50 bg-accent-secondary-soft text-accent-secondary font-semibold"
+                    : "border-edge bg-surface text-muted"
+                }`}
+              >
                 {copiedDiscord ? "Copiado" : "Copiar"}
               </span>
             </button>

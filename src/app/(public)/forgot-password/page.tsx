@@ -60,6 +60,7 @@ function FieldFeedback({
 }: FieldFeedbackProps) {
   const [exiting, setExiting] = useState(false);
   const [progressActive, setProgressActive] = useState(false);
+  const [actionHovered, setActionHovered] = useState(false);
 
   useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {
@@ -122,10 +123,19 @@ function FieldFeedback({
         <div className="pl-3">
           <Link
             href={actionHref}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+            onPointerEnter={() => setActionHovered(true)}
+            onPointerLeave={() => setActionHovered(false)}
+            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
           >
             <span>{actionLabel}</span>
-            <span aria-hidden="true">→</span>
+            <span
+              aria-hidden="true"
+              className={`transition-transform duration-150 ${
+                actionHovered ? "translate-x-0.5" : ""
+              }`}
+            >
+              →
+            </span>
           </Link>
         </div>
       )}
@@ -328,6 +338,8 @@ function ForgotPasswordContent() {
     tone: "error" | "success" | "info";
   } | null>(null);
   const [feedbackTick, setFeedbackTick] = useState(0);
+
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
@@ -909,6 +921,20 @@ function ForgotPasswordContent() {
     }
   }
 
+  const requestSubmitDisabled =
+    submitting ||
+    (requestMode === "email" ? !emailInput.trim() : !usernameInput.trim());
+
+  const resendDisabled = resending || resendCooldown > 0 || isLocked;
+
+  const resetSubmitDisabled =
+    submitting ||
+    !newPassword ||
+    !confirmPassword ||
+    usernameStatus === "checking" ||
+    usernameStatus === "taken" ||
+    usernameStatus === "invalid";
+
   return (
     <div
       data-theme="catppuccin"
@@ -920,9 +946,20 @@ function ForgotPasswordContent() {
             {step === "request" || step === "completed" ? (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
+                onPointerEnter={() => setHoveredControl("back-login")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className="group inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
               >
-                <span aria-hidden="true">←</span>
+                <span
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 ${
+                    hoveredControl === "back-login"
+                      ? "-translate-x-0.5"
+                      : "group-hover:-translate-x-0.5"
+                  }`}
+                >
+                  ←
+                </span>
                 <span>Volver a Iniciar Sesión</span>
               </Link>
             ) : (
@@ -932,14 +969,25 @@ function ForgotPasswordContent() {
                   clearFeedback();
                   setStep(step === "reset" ? "verify" : "request");
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
+                onPointerEnter={() => setHoveredControl("prev-step")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className="group inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
               >
-                <span aria-hidden="true">←</span>
+                <span
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 ${
+                    hoveredControl === "prev-step"
+                      ? "-translate-x-0.5"
+                      : "group-hover:-translate-x-0.5"
+                  }`}
+                >
+                  ←
+                </span>
                 <span>Paso anterior</span>
               </button>
             )}
 
-            <span className="text-[11px] font-medium text-muted">
+            <span className="cursor-default select-none text-[11px] font-medium text-muted">
               {step === "request" && "Paso 1 de 3"}
               {step === "verify" && "Paso 2 de 3"}
               {step === "reset" && "Paso 3 de 3"}
@@ -986,10 +1034,14 @@ function ForgotPasswordContent() {
                   setRequestMode("email");
                   clearFeedback();
                 }}
-                className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+                onPointerEnter={() => setHoveredControl("mode-email")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`cursor-pointer rounded-lg py-2 text-xs font-semibold transition-all duration-150 ${
                   requestMode === "email"
                     ? "bg-accent text-accent-fg shadow-sm"
-                    : "text-muted hover:text-ink"
+                    : hoveredControl === "mode-email"
+                      ? "bg-surface-hover/60 text-ink"
+                      : "text-muted hover:text-ink"
                 }`}
               >
                 Tengo mi correo
@@ -1000,10 +1052,14 @@ function ForgotPasswordContent() {
                   setRequestMode("username");
                   clearFeedback();
                 }}
-                className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+                onPointerEnter={() => setHoveredControl("mode-username")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`cursor-pointer rounded-lg py-2 text-xs font-semibold transition-all duration-150 ${
                   requestMode === "username"
                     ? "bg-accent text-accent-fg shadow-sm"
-                    : "text-muted hover:text-ink"
+                    : hoveredControl === "mode-username"
+                      ? "bg-surface-hover/60 text-ink"
+                      : "text-muted hover:text-ink"
                 }`}
               >
                 Olvidé mi correo
@@ -1019,7 +1075,7 @@ function ForgotPasswordContent() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="recovery-email"
-                    className="block text-xs font-medium text-ink"
+                    className="block cursor-pointer text-xs font-medium text-ink"
                   >
                     Correo electrónico registrado
                   </label>
@@ -1040,7 +1096,7 @@ function ForgotPasswordContent() {
                     className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
                       fieldError
                         ? "border-rose-400 focus:border-rose-400"
-                        : "border-edge focus:border-accent"
+                        : "border-edge hover:border-edge/90 focus:border-accent"
                     }`}
                   />
 
@@ -1062,7 +1118,7 @@ function ForgotPasswordContent() {
                             setFieldAction(null);
                           }
                         }}
-                        className="shrink-0 font-semibold text-accent hover:underline"
+                        className="shrink-0 cursor-pointer font-semibold text-accent hover:underline"
                       >
                         Corregir
                       </button>
@@ -1085,7 +1141,15 @@ function ForgotPasswordContent() {
                                   setFieldAction(null);
                                 }
                               }}
-                              className="rounded-lg border border-edge bg-app/80 px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+                              onPointerEnter={() =>
+                                setHoveredControl(`domain-${domain}`)
+                              }
+                              onPointerLeave={() => setHoveredControl(null)}
+                              className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-all duration-150 ${
+                                hoveredControl === `domain-${domain}`
+                                  ? "-translate-y-0.5 border-accent bg-surface-hover text-ink"
+                                  : "border-edge bg-app/80 text-muted hover:border-accent hover:text-ink"
+                              }`}
                             >
                               {candidate}
                             </button>
@@ -1116,7 +1180,7 @@ function ForgotPasswordContent() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="recovery-username"
-                    className="block text-xs font-medium text-ink"
+                    className="block cursor-pointer text-xs font-medium text-ink"
                   >
                     Nombre de usuario
                   </label>
@@ -1137,7 +1201,7 @@ function ForgotPasswordContent() {
                     className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
                       fieldError
                         ? "border-rose-400 focus:border-rose-400"
-                        : "border-edge focus:border-accent"
+                        : "border-edge hover:border-edge/90 focus:border-accent"
                     }`}
                   />
                   {fieldError && (
@@ -1163,13 +1227,16 @@ function ForgotPasswordContent() {
 
               <button
                 type="submit"
-                disabled={
-                  submitting ||
-                  (requestMode === "email"
-                    ? !emailInput.trim()
-                    : !usernameInput.trim())
-                }
-                className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={requestSubmitDisabled}
+                onPointerEnter={() => setHoveredControl("request-submit")}
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 ${
+                  requestSubmitDisabled
+                    ? "cursor-not-allowed opacity-50"
+                    : hoveredControl === "request-submit"
+                      ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-md shadow-accent/20"
+                      : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+                }`}
               >
                 {submitting
                   ? "Procesando..."
@@ -1188,7 +1255,7 @@ function ForgotPasswordContent() {
                 Contáctanos para validar tu identidad manualmente:{" "}
                 <a
                   href={`mailto:${SUPPORT_EMAIL}?subject=Soporte%20de%20Recuperaci%C3%B3n%20-%20Drivelaeht`}
-                  className="font-semibold text-accent hover:underline"
+                  className="cursor-pointer font-semibold text-accent hover:underline"
                 >
                   {SUPPORT_EMAIL}
                 </a>
@@ -1236,13 +1303,21 @@ function ForgotPasswordContent() {
                       }
                       onKeyDown={(e) => handleDigitKeyDown(index, e)}
                       onPaste={handleCodePaste}
+                      onPointerEnter={() => setHoveredControl(`digit-${index}`)}
+                      onPointerLeave={() => setHoveredControl(null)}
                       aria-label={`Dígito ${index + 1} del código`}
-                      className={`h-12 sm:h-13 w-full rounded-xl border bg-app text-center font-mono text-lg sm:text-xl font-bold text-ink focus:outline-none transition-colors ${
+                      className={`h-12 sm:h-13 w-full rounded-xl border bg-app text-center font-mono text-lg sm:text-xl font-bold text-ink focus:outline-none transition-all duration-150 ${
+                        submitting || isLocked
+                          ? "cursor-not-allowed opacity-50"
+                          : "cursor-text"
+                      } ${
                         fieldError
                           ? "border-rose-400 focus:border-rose-400"
                           : digit
                             ? "border-accent"
-                            : "border-edge focus:border-accent"
+                            : hoveredControl === `digit-${index}`
+                              ? "border-accent/60"
+                              : "border-edge focus:border-accent"
                       }`}
                     />
                   ))}
@@ -1268,7 +1343,15 @@ function ForgotPasswordContent() {
             <button
               type="submit"
               disabled={submitting || isLocked || codeValue.length !== 6}
-              className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+              onPointerEnter={() => setHoveredControl("verify-submit")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 ${
+                submitting || isLocked || codeValue.length !== 6
+                  ? "cursor-not-allowed opacity-50"
+                  : hoveredControl === "verify-submit"
+                    ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-md shadow-accent/20"
+                    : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+              }`}
             >
               {submitting ? "Verificando código..." : "Verificar y continuar"}
             </button>
@@ -1278,8 +1361,12 @@ function ForgotPasswordContent() {
               <button
                 type="button"
                 onClick={handleResendCode}
-                disabled={resending || resendCooldown > 0 || isLocked}
-                className="font-semibold text-accent hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
+                disabled={resendDisabled}
+                className={`font-semibold text-accent transition-opacity ${
+                  resendDisabled
+                    ? "cursor-not-allowed opacity-50"
+                    : "cursor-pointer hover:underline"
+                }`}
               >
                 {resending
                   ? "Reenviando..."
@@ -1297,7 +1384,7 @@ function ForgotPasswordContent() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="reset-username"
-                  className="block text-xs font-medium text-ink"
+                  className="block cursor-pointer text-xs font-medium text-ink"
                 >
                   Nombre de usuario asociado
                 </label>
@@ -1388,7 +1475,7 @@ function ForgotPasswordContent() {
             <div className="space-y-1.5">
               <label
                 htmlFor="new-password"
-                className="block text-xs font-medium text-ink"
+                className="block cursor-pointer text-xs font-medium text-ink"
               >
                 Nueva contraseña
               </label>
@@ -1411,12 +1498,18 @@ function ForgotPasswordContent() {
                 <button
                   type="button"
                   onClick={() => setShowNewPassword((prev) => !prev)}
+                  onPointerEnter={() => setHoveredControl("toggle-new-pass")}
+                  onPointerLeave={() => setHoveredControl(null)}
                   aria-label={
                     showNewPassword
                       ? "Ocultar contraseña"
                       : "Mostrar contraseña"
                   }
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted transition-colors hover:text-ink"
+                  className={`absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors ${
+                    hoveredControl === "toggle-new-pass"
+                      ? "text-ink"
+                      : "text-muted hover:text-ink"
+                  }`}
                 >
                   {showNewPassword ? (
                     <svg
@@ -1508,7 +1601,7 @@ function ForgotPasswordContent() {
             <div className="space-y-1.5">
               <label
                 htmlFor="confirm-new-password"
-                className="block text-xs font-medium text-ink"
+                className="block cursor-pointer text-xs font-medium text-ink"
               >
                 Confirmar nueva contraseña
               </label>
@@ -1531,12 +1624,18 @@ function ForgotPasswordContent() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  onPointerEnter={() => setHoveredControl("toggle-confirm-pass")}
+                  onPointerLeave={() => setHoveredControl(null)}
                   aria-label={
                     showConfirmPassword
                       ? "Ocultar confirmación"
                       : "Mostrar confirmación"
                   }
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted transition-colors hover:text-ink"
+                  className={`absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors ${
+                    hoveredControl === "toggle-confirm-pass"
+                      ? "text-ink"
+                      : "text-muted hover:text-ink"
+                  }`}
                 >
                   {showConfirmPassword ? (
                     <svg
@@ -1599,12 +1698,20 @@ function ForgotPasswordContent() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 rounded-xl border border-edge/80 bg-app/60 px-3.5 py-2.5 text-xs text-muted cursor-pointer">
+            <label
+              onPointerEnter={() => setHoveredControl("revoke-sessions")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs transition-colors ${
+                hoveredControl === "revoke-sessions"
+                  ? "border-accent/40 bg-app/80 text-ink"
+                  : "border-edge/80 bg-app/60 text-muted hover:text-ink"
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={revokeAllSessions}
                 onChange={(e) => setRevokeAllSessions(e.target.checked)}
-                className="h-4 w-4 rounded border-edge accent-accent"
+                className="h-4 w-4 cursor-pointer rounded border-edge accent-accent"
               />
               <span>
                 Cerrar sesión en todos los dispositivos activos por seguridad
@@ -1613,15 +1720,16 @@ function ForgotPasswordContent() {
 
             <button
               type="submit"
-              disabled={
-                submitting ||
-                !newPassword ||
-                !confirmPassword ||
-                usernameStatus === "checking" ||
-                usernameStatus === "taken" ||
-                usernameStatus === "invalid"
-              }
-              className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={resetSubmitDisabled}
+              onPointerEnter={() => setHoveredControl("reset-submit")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 ${
+                resetSubmitDisabled
+                  ? "cursor-not-allowed opacity-50"
+                  : hoveredControl === "reset-submit"
+                    ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-md shadow-accent/20"
+                    : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+              }`}
             >
               {submitting ? "Guardando cambios..." : "Actualizar credenciales"}
             </button>
@@ -1649,7 +1757,13 @@ function ForgotPasswordContent() {
             <button
               type="button"
               onClick={() => router.push("/login")}
-              className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+              onPointerEnter={() => setHoveredControl("go-login")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`w-full cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 ${
+                hoveredControl === "go-login"
+                  ? "-translate-y-0.5 bg-accent-hover shadow-md shadow-accent/20"
+                  : "hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+              }`}
             >
               Ir a Iniciar Sesión
             </button>
@@ -1661,7 +1775,7 @@ function ForgotPasswordContent() {
             ¿Aún no tienes una cuenta?{" "}
             <Link
               href="/register"
-              className="font-semibold text-accent hover:underline"
+              className="cursor-pointer font-semibold text-accent hover:underline"
             >
               Regístrate aquí
             </Link>
@@ -1678,7 +1792,7 @@ export default function ForgotPasswordPage() {
       fallback={
         <div
           data-theme="catppuccin"
-          className="dark min-h-screen bg-app text-ink flex items-center justify-center px-4"
+          className="dark min-h-screen cursor-wait bg-app text-ink flex items-center justify-center px-4"
         >
           <div className="w-full max-w-md rounded-2xl border border-edge bg-surface p-8 text-center text-sm text-muted shadow-xl">
             Cargando recuperación de acceso...

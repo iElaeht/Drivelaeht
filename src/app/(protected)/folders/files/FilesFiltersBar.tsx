@@ -32,6 +32,7 @@ export function FilesFiltersBar({
   const safeQuery = typeof searchQuery === "string" ? searchQuery : "";
 
   const [manualSearchExpanded, setManualSearchExpanded] = useState<boolean>(false);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
   const isSearchExpanded = manualSearchExpanded || Boolean(safeQuery.trim());
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -61,7 +62,7 @@ export function FilesFiltersBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+    <div className="flex cursor-default flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       {/* Selector de campo: Fecha / Nombre */}
       <div
         role="group"
@@ -71,11 +72,15 @@ export function FilesFiltersBar({
         <button
           type="button"
           onClick={() => onSortByChange("date")}
+          onPointerEnter={() => setHoveredControl("sort-date")}
+          onPointerLeave={() => setHoveredControl(null)}
           aria-pressed={safeSortBy === "date"}
-          className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
             safeSortBy === "date"
               ? "bg-accent-soft text-accent font-semibold"
-              : "text-muted hover:text-ink"
+              : hoveredControl === "sort-date"
+                ? "bg-surface-hover/70 text-ink"
+                : "text-muted hover:text-ink"
           }`}
         >
           <svg
@@ -97,11 +102,15 @@ export function FilesFiltersBar({
         <button
           type="button"
           onClick={() => onSortByChange("name")}
+          onPointerEnter={() => setHoveredControl("sort-name")}
+          onPointerLeave={() => setHoveredControl(null)}
           aria-pressed={safeSortBy === "name"}
-          className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
             safeSortBy === "name"
               ? "bg-accent-soft text-accent font-semibold"
-              : "text-muted hover:text-ink"
+              : hoveredControl === "sort-name"
+                ? "bg-surface-hover/70 text-ink"
+                : "text-muted hover:text-ink"
           }`}
         >
           <svg
@@ -124,6 +133,8 @@ export function FilesFiltersBar({
       <button
         type="button"
         onClick={handleToggleDirection}
+        onPointerEnter={() => setHoveredControl("sort-dir")}
+        onPointerLeave={() => setHoveredControl(null)}
         title={
           safeSortDirection === "asc"
             ? "Orden ascendente (clic para descendente)"
@@ -132,7 +143,11 @@ export function FilesFiltersBar({
         aria-label={`Dirección de orden: ${
           safeSortDirection === "asc" ? "ascendente" : "descendente"
         }`}
-        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-edge bg-app px-2.5 text-[11px] font-medium text-ink transition-colors hover:bg-surface-hover"
+        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-edge bg-app px-2.5 text-[11px] font-medium text-ink transition-all duration-150 ${
+          hoveredControl === "sort-dir"
+            ? "-translate-y-0.5 border-accent/40 bg-surface-hover"
+            : "hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover"
+        }`}
       >
         {safeSortDirection === "asc" ? (
           <svg
@@ -169,16 +184,24 @@ export function FilesFiltersBar({
         className={`flex items-center overflow-hidden rounded-xl border transition-all duration-200 ${
           isSearchExpanded
             ? "w-44 sm:w-56 border-accent bg-app px-2"
-            : "w-8 border-edge bg-app"
+            : hoveredControl === "search-toggle"
+              ? "w-8 border-accent/50 bg-surface-hover/60"
+              : "w-8 border-edge bg-app hover:border-accent/40"
         } h-8`}
       >
         <button
           type="button"
           onClick={handleToggleSearch}
+          onPointerEnter={() => setHoveredControl("search-toggle")}
+          onPointerLeave={() => setHoveredControl(null)}
           title="Buscar archivo por nombre"
           aria-label="Buscar archivo por nombre"
           aria-expanded={isSearchExpanded}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
+          className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+            hoveredControl === "search-toggle"
+              ? "text-ink"
+              : "text-muted hover:text-ink"
+          }`}
         >
           <svg
             className="h-3.5 w-3.5"
@@ -207,15 +230,21 @@ export function FilesFiltersBar({
               }}
               placeholder="Buscar por nombre..."
               aria-label="Buscar archivo por nombre"
-              className="h-7 min-w-0 flex-1 bg-transparent px-1.5 text-xs text-ink placeholder:text-muted focus:outline-none"
+              className="h-7 min-w-0 flex-1 cursor-text bg-transparent px-1.5 text-xs text-ink placeholder:text-muted focus:outline-none"
             />
 
             <button
               type="button"
               onClick={handleClearSearch}
+              onPointerEnter={() => setHoveredControl("search-clear")}
+              onPointerLeave={() => setHoveredControl(null)}
               title="Limpiar búsqueda"
               aria-label="Limpiar búsqueda"
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] text-muted transition-colors hover:bg-surface-hover hover:text-ink"
+              className={`inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[11px] transition-colors ${
+                hoveredControl === "search-clear"
+                  ? "bg-surface-hover text-ink"
+                  : "text-muted hover:bg-surface-hover hover:text-ink"
+              }`}
             >
               ✕
             </button>

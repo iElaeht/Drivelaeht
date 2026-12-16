@@ -28,6 +28,13 @@ const ALLOWED_EXTENSIONS = [
   ".svg",
 ];
 
+const STATIC_IMAGE_ACCEPT =
+  ".png,.jpg,.jpeg,.webp,.avif,.svg,image/png,image/jpeg,image/webp,image/avif,image/svg+xml";
+
+const GIF_ONLY_ACCEPT = ".gif,image/gif";
+
+const ALL_MEDIA_ACCEPT = `${GIF_ONLY_ACCEPT},${STATIC_IMAGE_ACCEPT}`;
+
 const BLOCKED_VIDEO_EXTENSIONS = new Set([
   ".mp4",
   ".mov",
@@ -94,18 +101,21 @@ function resolveOutputFormat(file: File): { mime: string; ext: string } {
 
 function MediaPickerModalContent({
   target,
+  preferredKind = null,
   currentUrl,
   username,
   onClose,
   onApplyDraft,
 }: {
   target: "avatar" | "banner";
+  preferredKind?: "image" | "gif" | null;
   currentUrl?: string | null;
   username: string;
   onClose: () => void;
   onApplyDraft: (file: File | null) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const autoOpenedRef = useRef<boolean>(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const sourceUrlRef = useRef<string | null>(null);
   const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -125,10 +135,22 @@ function MediaPickerModalContent({
   const [dragging, setDragging] = useState<boolean>(false);
   const [keepGifAnimated, setKeepGifAnimated] = useState<boolean>(true);
 
+  const [hoveredAction, setHoveredAction] = useState<
+    "cancel" | "apply" | "remove" | "reset" | "change" | "close" | null
+  >(null);
+
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   sourceUrlRef.current = sourceUrl;
+
+  const targetLabel = target === "avatar" ? "avatar" : "banner";
+  const acceptAttr =
+    preferredKind === "gif"
+      ? GIF_ONLY_ACCEPT
+      : preferredKind === "image"
+        ? STATIC_IMAGE_ACCEPT
+        : ALL_MEDIA_ACCEPT;
 
   const stageWidth = 300;
   const stageHeight = target === "avatar" ? 300 : 280;
@@ -146,6 +168,15 @@ function MediaPickerModalContent({
       revokeBlobUrl(sourceUrlRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!preferredKind || autoOpenedRef.current || sourceUrl) return;
+    autoOpenedRef.current = true;
+    const timer = window.setTimeout(() => {
+      fileInputRef.current?.click();
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, [preferredKind, sourceUrl]);
 
   useEffect(() => {
     const prevBodyOverflow = document.body.style.overflow;
@@ -169,6 +200,12 @@ function MediaPickerModalContent({
 
   const selectedIsGif = isGifFile(selectedFile);
   const preserveOriginalGif = Boolean(selectedIsGif && keepGifAnimated);
+
+  const cancelDisabled = submitting;
+  const applyDisabled = !selectedFile || submitting;
+  const removeDisabled = submitting;
+  const resetDisabled = submitting;
+  const changeDisabled = submitting;
 
   const baseScale = Math.max(
     cropWidth / Math.max(1, naturalSize.w),
@@ -200,6 +237,12 @@ function MediaPickerModalContent({
       setError(
         "No se permiten videos (MP4, WebM, MOV). Usa un GIF animado o imagen permitida (PNG, JPG, WebP, AVIF)."
       );
+      return;
+    }
+
+    if (preferredKind === "gif" && !isGifFile(file)) {
+      e.target.value = "";
+      setError("Selecciona un archivo GIF animado (.gif) válido.");
       return;
     }
 
@@ -308,7 +351,7 @@ function MediaPickerModalContent({
   }
 
   function handleApply() {
-    if (!selectedFile || submitting) return;
+    if (applyDisabled || !selectedFile) return;
     setSubmitting(true);
     setError(null);
 
@@ -326,16 +369,18 @@ function MediaPickerModalContent({
   }
 
   function handleRemoveExisting() {
-    if (submitting) return;
+    if (removeDisabled) return;
     onApplyDraft(null);
     onClose();
   }
 
   const modalTitle = sourceUrl
-    ? "Editar imagen"
-    : target === "avatar"
-      ? "Seleccionar avatar"
-      : "Seleccionar banner";
+    ? preferredKind === "gif"
+      ? `Editar GIF de ${targetLabel}`
+      : `Editar ${targetLabel}`
+    : preferredKind === "gif"
+      ? `Subir GIF de ${targetLabel}`
+      : `Seleccionar ${targetLabel}`;
 
   const topDimHeight = Math.max(0, (stageHeight - cropHeight) / 2);
 
@@ -360,10 +405,18 @@ function MediaPickerModalContent({
           </h2>
           <button
             type="button"
-            disabled={submitting}
+            disabled={cancelDisabled}
             onClick={onClose}
+            onPointerEnter={() => setHoveredAction("close")}
+            onPointerLeave={() => setHoveredAction(null)}
             aria-label="Cerrar"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors ${
+              cancelDisabled
+                ? "cursor-not-allowed opacity-45"
+                : hoveredAction === "close"
+                  ? "cursor-pointer bg-surface-hover text-ink"
+                  : "cursor-pointer hover:bg-surface-hover hover:text-ink"
+            }`}
           >
             ✕
           </button>
@@ -376,7 +429,9 @@ function MediaPickerModalContent({
                 type="button"
                 disabled={submitting}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-edge bg-app p-5 text-center transition-colors hover:border-accent hover:bg-surface-hover disabled:opacity-50"
+                className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-edge bg-app p-5 text-center transition-colors hover:border-accent hover:bg-surface-hover ${
+                  submitting ? "cursor-not-allowed opacity-45" : "cursor-pointer"
+                }`}
               >
                 <svg
                   className="h-6 w-6 text-accent"
@@ -390,10 +445,12 @@ function MediaPickerModalContent({
                   <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
                 </svg>
                 <span className="text-xs font-semibold text-ink">
-                  Subir imagen
+                  {preferredKind === "gif" ? "Subir archivo GIF" : "Subir imagen"}
                 </span>
                 <span className="text-[10px] text-muted">
-                  GIF, PNG, JPG, WebP, AVIF · Máx. 12 MB
+                  {preferredKind === "gif"
+                    ? "Solo .GIF animado · Máx. 12 MB"
+                    : "PNG, JPG, WebP, AVIF, GIF · Máx. 12 MB"}
                 </span>
               </button>
 
@@ -439,7 +496,11 @@ function MediaPickerModalContent({
                   onPointerUp={handlePointerUp}
                   style={{ width: stageWidth, height: stageHeight }}
                   className={`relative overflow-hidden rounded-xl bg-black/90 select-none touch-none ${
-                    dragging ? "cursor-grabbing" : "cursor-grab"
+                    submitting
+                      ? "cursor-not-allowed"
+                      : dragging
+                        ? "cursor-grabbing"
+                        : "cursor-grab"
                   }`}
                 >
                   <img
@@ -508,10 +569,11 @@ function MediaPickerModalContent({
                   min={MIN_ZOOM}
                   max={MAX_ZOOM}
                   step={0.02}
+                  disabled={submitting}
                   value={zoom}
                   aria-label="Zoom"
                   onChange={(e) => handleZoomChange(Number(e.target.value))}
-                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-edge accent-accent"
+                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-edge accent-accent disabled:cursor-not-allowed disabled:opacity-45"
                 />
 
                 <svg
@@ -544,10 +606,11 @@ function MediaPickerModalContent({
                     type="button"
                     role="switch"
                     aria-checked={keepGifAnimated}
+                    disabled={submitting}
                     onClick={() => setKeepGifAnimated((prev) => !prev)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 ${
-                      keepGifAnimated ? "bg-accent" : "bg-surface-hover"
-                    }`}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors duration-200 ${
+                      submitting ? "cursor-not-allowed opacity-45" : "cursor-pointer"
+                    } ${keepGifAnimated ? "bg-accent" : "bg-surface-hover"}`}
                   >
                     <span
                       className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200 ${
@@ -561,17 +624,33 @@ function MediaPickerModalContent({
               <div className="flex items-center justify-between px-1 text-xs">
                 <button
                   type="button"
-                  disabled={submitting}
+                  disabled={resetDisabled}
                   onClick={handleResetCrop}
-                  className="font-medium text-muted transition-colors hover:text-ink disabled:opacity-50"
+                  onPointerEnter={() => setHoveredAction("reset")}
+                  onPointerLeave={() => setHoveredAction(null)}
+                  className={`font-medium transition-colors ${
+                    resetDisabled
+                      ? "cursor-not-allowed text-muted opacity-45"
+                      : hoveredAction === "reset"
+                        ? "cursor-pointer text-ink underline"
+                        : "cursor-pointer text-muted hover:text-ink"
+                  }`}
                 >
                   Reiniciar
                 </button>
                 <button
                   type="button"
-                  disabled={submitting}
+                  disabled={changeDisabled}
                   onClick={() => fileInputRef.current?.click()}
-                  className="font-medium text-accent hover:underline disabled:opacity-50"
+                  onPointerEnter={() => setHoveredAction("change")}
+                  onPointerLeave={() => setHoveredAction(null)}
+                  className={`font-medium transition-colors ${
+                    changeDisabled
+                      ? "cursor-not-allowed text-muted opacity-45"
+                      : hoveredAction === "change"
+                        ? "cursor-pointer text-accent underline"
+                        : "cursor-pointer text-accent hover:underline"
+                  }`}
                 >
                   Cambiar archivo
                 </button>
@@ -582,7 +661,7 @@ function MediaPickerModalContent({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".gif,.png,.jpg,.jpeg,.webp,.avif,.svg,image/gif,image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
+            accept={acceptAttr}
             onChange={handleFileSelect}
             className="hidden"
           />
@@ -601,10 +680,18 @@ function MediaPickerModalContent({
               <button
                 type="button"
                 onClick={handleRemoveExisting}
-                disabled={submitting}
-                className="rounded-xl border border-edge bg-app px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 transition-colors hover:bg-rose-500/10 disabled:opacity-50"
+                disabled={removeDisabled}
+                onPointerEnter={() => setHoveredAction("remove")}
+                onPointerLeave={() => setHoveredAction(null)}
+                className={`rounded-xl border border-edge bg-app px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 transition-colors ${
+                  removeDisabled
+                    ? "cursor-not-allowed opacity-45"
+                    : hoveredAction === "remove"
+                      ? "cursor-pointer border-rose-500/40 bg-rose-500/15"
+                      : "cursor-pointer hover:bg-rose-500/10"
+                }`}
               >
-                Eliminar {target === "avatar" ? "avatar" : "banner"}
+                Eliminar {targetLabel}
               </button>
             ) : (
               <span />
@@ -613,17 +700,33 @@ function MediaPickerModalContent({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={submitting}
+                disabled={cancelDisabled}
                 onClick={onClose}
-                className="rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
+                onPointerEnter={() => setHoveredAction("cancel")}
+                onPointerLeave={() => setHoveredAction(null)}
+                className={`rounded-xl border border-edge bg-app px-3.5 py-2 text-xs font-medium text-ink transition-colors ${
+                  cancelDisabled
+                    ? "cursor-not-allowed opacity-45"
+                    : hoveredAction === "cancel"
+                      ? "cursor-pointer border-accent/50 bg-surface-hover"
+                      : "cursor-pointer hover:bg-surface-hover"
+                }`}
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleApply}
-                disabled={!selectedFile || submitting}
-                className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+                disabled={applyDisabled}
+                onPointerEnter={() => setHoveredAction("apply")}
+                onPointerLeave={() => setHoveredAction(null)}
+                className={`rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors ${
+                  applyDisabled
+                    ? "cursor-not-allowed opacity-45"
+                    : hoveredAction === "apply"
+                      ? "cursor-pointer bg-accent-hover ring-2 ring-accent/35"
+                      : "cursor-pointer hover:bg-accent-hover"
+                }`}
               >
                 {submitting ? "Aplicando..." : "Aplicar"}
               </button>
@@ -638,6 +741,7 @@ function MediaPickerModalContent({
 export function MediaPickerModal({
   open,
   target,
+  preferredKind = null,
   currentUrl,
   username,
   onClose,
@@ -645,6 +749,7 @@ export function MediaPickerModal({
 }: {
   open: boolean;
   target: "avatar" | "banner";
+  preferredKind?: "image" | "gif" | null;
   currentUrl?: string | null;
   username: string;
   onClose: () => void;
@@ -654,8 +759,9 @@ export function MediaPickerModal({
 
   return (
     <MediaPickerModalContent
-      key={`${target}|${currentUrl ?? ""}`}
+      key={`${target}|${preferredKind ?? "all"}|${currentUrl ?? ""}`}
       target={target}
+      preferredKind={preferredKind}
       currentUrl={currentUrl}
       username={username}
       onClose={onClose}

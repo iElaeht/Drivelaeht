@@ -49,6 +49,7 @@ export function UploadConfirmModal({
   const [baseName, setBaseName] = useState<string>(initialParts.baseName);
   const [extension, setExtension] = useState<string>(initialParts.extension);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
   const triedFallbackRef = useRef(false);
 
   useEffect(() => {
@@ -82,6 +83,7 @@ export function UploadConfirmModal({
   if (!open || !selectedFile) return null;
 
   const showImagePreview = isImageFile(selectedFile);
+  const confirmDisabled = submitting || !baseName.trim();
 
   function handlePreviewError() {
     if (!selectedFile || triedFallbackRef.current) return;
@@ -132,11 +134,11 @@ export function UploadConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-label="Confirmar subida de archivo"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex cursor-default items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
+        className="w-full max-w-lg cursor-default overflow-hidden rounded-2xl border border-edge bg-surface text-ink shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-edge px-5 py-3.5">
           <div className="min-w-0">
@@ -150,15 +152,23 @@ export function UploadConfirmModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
+            onPointerEnter={() => setHoveredControl("close")}
+            onPointerLeave={() => setHoveredControl(null)}
             aria-label="Cerrar modal de confirmación"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs text-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-40"
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs transition-colors ${
+              submitting
+                ? "cursor-not-allowed opacity-40 text-muted"
+                : hoveredControl === "close"
+                  ? "cursor-pointer bg-surface-hover text-ink"
+                  : "cursor-pointer text-muted hover:bg-surface-hover hover:text-ink"
+            }`}
           >
             ✕
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          <div className="flex items-center justify-center overflow-hidden rounded-xl border border-edge bg-app p-3 min-h-[190px] max-h-[280px]">
+          <div className="flex cursor-default items-center justify-center overflow-hidden rounded-xl border border-edge bg-app p-3 min-h-[190px] max-h-[280px]">
             {showImagePreview && previewSrc ? (
               <img
                 src={previewSrc}
@@ -212,7 +222,15 @@ export function UploadConfirmModal({
               type="button"
               disabled={submitting}
               onClick={() => replaceInputRef.current?.click()}
-              className="shrink-0 rounded-lg border border-edge bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:opacity-40"
+              onPointerEnter={() => setHoveredControl("replace")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`shrink-0 rounded-lg border border-edge bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-all duration-150 ${
+                submitting
+                  ? "cursor-not-allowed opacity-40"
+                  : hoveredControl === "replace"
+                    ? "-translate-y-0.5 cursor-pointer border-accent/40 bg-surface-hover"
+                    : "cursor-pointer hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover"
+              }`}
             >
               Cambiar archivo
             </button>
@@ -222,18 +240,18 @@ export function UploadConfirmModal({
             <div className="flex items-center justify-between">
               <label
                 htmlFor="upload-confirm-filename"
-                className="text-xs font-semibold text-ink"
+                className="cursor-pointer text-xs font-semibold text-ink"
               >
                 Nombre del archivo
               </label>
               {extension && (
-                <span className="font-mono text-[11px] text-muted">
+                <span className="cursor-default select-none font-mono text-[11px] text-muted">
                   Formato: <strong className="text-ink">{extension}</strong>
                 </span>
               )}
             </div>
 
-            <div className="flex items-center overflow-hidden rounded-xl border border-edge bg-app focus-within:border-accent">
+            <div className="flex items-center overflow-hidden rounded-xl border border-edge bg-app transition-colors focus-within:border-accent">
               <input
                 id="upload-confirm-filename"
                 type="text"
@@ -242,10 +260,12 @@ export function UploadConfirmModal({
                 value={baseName}
                 onChange={(e) => setBaseName(e.target.value)}
                 placeholder="Nombre del archivo"
-                className="min-w-0 flex-1 bg-transparent px-3.5 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-50"
+                className={`min-w-0 flex-1 bg-transparent px-3.5 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none ${
+                  submitting ? "cursor-not-allowed opacity-50" : "cursor-text"
+                }`}
               />
               {extension && (
-                <span className="select-none border-l border-edge bg-surface/60 px-3 py-2 font-mono text-xs text-muted">
+                <span className="cursor-default select-none border-l border-edge bg-surface/60 px-3 py-2 font-mono text-xs text-muted">
                   {extension}
                 </span>
               )}
@@ -257,14 +277,30 @@ export function UploadConfirmModal({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="rounded-xl border border-edge bg-app px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:opacity-40"
+              onPointerEnter={() => setHoveredControl("cancel")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`rounded-xl border border-edge bg-app px-4 py-2 text-xs font-medium text-ink transition-colors ${
+                submitting
+                  ? "cursor-not-allowed opacity-40"
+                  : hoveredControl === "cancel"
+                    ? "cursor-pointer border-accent/40 bg-surface-hover"
+                    : "cursor-pointer hover:bg-surface-hover"
+              }`}
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={submitting || !baseName.trim()}
-              className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+              disabled={confirmDisabled}
+              onPointerEnter={() => setHoveredControl("confirm")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className={`rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-all duration-150 ${
+                confirmDisabled
+                  ? "cursor-not-allowed opacity-50"
+                  : hoveredControl === "confirm"
+                    ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-sm"
+                    : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover"
+              }`}
             >
               {submitting ? "Guardando..." : "Confirmar"}
             </button>

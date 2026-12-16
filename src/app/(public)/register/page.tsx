@@ -252,6 +252,7 @@ export default function RegisterPage() {
   const [pendingResolutionPrompt, setPendingResolutionPrompt] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
   const rules = evaluatePasswordRules(password, confirmPassword);
   const emailHelpers = getEmailDomainHelpers(email);
@@ -535,9 +536,20 @@ export default function RegisterPage() {
           <div className="flex items-center justify-between">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
+              onPointerEnter={() => setHoveredControl("back-home")}
+              onPointerLeave={() => setHoveredControl(null)}
+              className="group inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent-secondary transition-colors hover:text-ink"
             >
-              <span aria-hidden="true">←</span>
+              <span
+                aria-hidden="true"
+                className={`transition-transform duration-150 ${
+                  hoveredControl === "back-home"
+                    ? "-translate-x-0.5"
+                    : "group-hover:-translate-x-0.5"
+                }`}
+              >
+                ←
+              </span>
               <span>Volver a Inicio</span>
             </Link>
           </div>
@@ -565,7 +577,7 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="username"
-              className="block text-xs font-medium text-ink"
+              className="block cursor-pointer text-xs font-medium text-ink"
             >
               Nombre de usuario
             </label>
@@ -581,10 +593,10 @@ export default function RegisterPage() {
               }}
               placeholder="Username"
               aria-invalid={Boolean(errors.username)}
-              className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+              className={`w-full cursor-text rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
                 errors.username
                   ? "border-rose-400 focus:border-rose-400"
-                  : "border-edge focus:border-accent"
+                  : "border-edge hover:border-edge/90 focus:border-accent"
               }`}
             />
             {errors.username && (
@@ -608,7 +620,15 @@ export default function RegisterPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => sendRegistrationRequest("resume_existing")}
-                    className="flex-1 rounded-lg border border-edge bg-surface px-3 py-2 font-medium text-ink transition-colors hover:border-accent disabled:opacity-50"
+                    onPointerEnter={() => setHoveredControl("resume-existing")}
+                    onPointerLeave={() => setHoveredControl(null)}
+                    className={`flex-1 rounded-lg border border-edge bg-surface px-3 py-2 font-medium text-ink transition-all duration-150 ${
+                      submitting
+                        ? "cursor-not-allowed opacity-50"
+                        : hoveredControl === "resume-existing"
+                          ? "-translate-y-0.5 cursor-pointer border-accent bg-surface-hover"
+                          : "cursor-pointer hover:-translate-y-0.5 hover:border-accent hover:bg-surface-hover"
+                    }`}
                   >
                     Continuar con usuario anterior
                   </button>
@@ -616,7 +636,15 @@ export default function RegisterPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => sendRegistrationRequest("replace_with_new")}
-                    className="flex-1 rounded-lg bg-accent px-3 py-2 font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+                    onPointerEnter={() => setHoveredControl("replace-new")}
+                    onPointerLeave={() => setHoveredControl(null)}
+                    className={`flex-1 rounded-lg bg-accent px-3 py-2 font-semibold text-accent-fg transition-all duration-150 ${
+                      submitting
+                        ? "cursor-not-allowed opacity-50"
+                        : hoveredControl === "replace-new"
+                          ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-sm"
+                          : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover"
+                    }`}
                   >
                     Usar este nuevo usuario
                   </button>
@@ -628,7 +656,7 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="email"
-              className="block text-xs font-medium text-ink"
+              className="block cursor-pointer text-xs font-medium text-ink"
             >
               Correo electrónico
             </label>
@@ -644,10 +672,10 @@ export default function RegisterPage() {
               }}
               placeholder="correo@gmail.com"
               aria-invalid={Boolean(errors.email)}
-              className={`w-full rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+              className={`w-full cursor-text rounded-xl border bg-app px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
                 errors.email
                   ? "border-rose-400 focus:border-rose-400"
-                  : "border-edge focus:border-accent"
+                  : "border-edge hover:border-edge/90 focus:border-accent"
               }`}
             />
 
@@ -666,7 +694,7 @@ export default function RegisterPage() {
                     setEmail(emailHelpers.typoSuggestion!);
                     clearFieldError("email");
                   }}
-                  className="shrink-0 font-semibold text-accent hover:underline"
+                  className="shrink-0 cursor-pointer font-semibold text-accent hover:underline"
                 >
                   Corregir
                 </button>
@@ -686,7 +714,15 @@ export default function RegisterPage() {
                           setEmail(candidate);
                           clearFieldError("email");
                         }}
-                        className="rounded-lg border border-edge bg-app/80 px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+                        onPointerEnter={() =>
+                          setHoveredControl(`domain-${domain}`)
+                        }
+                        onPointerLeave={() => setHoveredControl(null)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-all duration-150 ${
+                          hoveredControl === `domain-${domain}`
+                            ? "-translate-y-0.5 border-accent bg-surface-hover text-ink"
+                            : "border-edge bg-app/80 text-muted hover:-translate-y-0.5 hover:border-accent hover:text-ink"
+                        }`}
                       >
                         {candidate}
                       </button>
@@ -708,7 +744,7 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="password"
-              className="block text-xs font-medium text-ink"
+              className="block cursor-pointer text-xs font-medium text-ink"
             >
               Contraseña
             </label>
@@ -727,19 +763,25 @@ export default function RegisterPage() {
                 }}
                 placeholder="•••••••••"
                 aria-invalid={Boolean(errors.password)}
-                className={`w-full rounded-xl border bg-app py-2.5 pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+                className={`w-full cursor-text rounded-xl border bg-app py-2.5 pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
                   errors.password
                     ? "border-rose-400 focus:border-rose-400"
-                    : "border-edge focus:border-accent"
+                    : "border-edge hover:border-edge/90 focus:border-accent"
                 }`}
               />
 
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
+                onPointerEnter={() => setHoveredControl("toggle-pass")}
+                onPointerLeave={() => setHoveredControl(null)}
                 aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted transition-colors hover:text-ink"
+                className={`absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors ${
+                  hoveredControl === "toggle-pass"
+                    ? "text-ink"
+                    : "text-muted hover:text-ink"
+                }`}
               >
                 {showPassword ? (
                   <svg
@@ -834,7 +876,7 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="confirmPassword"
-              className="block text-xs font-medium text-ink"
+              className="block cursor-pointer text-xs font-medium text-ink"
             >
               Confirmar contraseña
             </label>
@@ -853,23 +895,29 @@ export default function RegisterPage() {
                 }}
                 placeholder="•••••••••"
                 aria-invalid={Boolean(errors.confirmPassword)}
-                className={`w-full rounded-xl border bg-app py-2.5 pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
+                className={`w-full cursor-text rounded-xl border bg-app py-2.5 pl-3.5 pr-10 text-sm text-ink placeholder:text-muted/60 focus:outline-none transition-colors ${
                   errors.confirmPassword
                     ? "border-rose-400 focus:border-rose-400"
-                    : "border-edge focus:border-accent"
+                    : "border-edge hover:border-edge/90 focus:border-accent"
                 }`}
               />
 
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword((prev) => !prev)}
+                onPointerEnter={() => setHoveredControl("toggle-confirm-pass")}
+                onPointerLeave={() => setHoveredControl(null)}
                 aria-label={
                   showConfirmPassword
                     ? "Ocultar confirmación de contraseña"
                     : "Mostrar confirmación de contraseña"
                 }
                 aria-pressed={showConfirmPassword}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted transition-colors hover:text-ink"
+                className={`absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors ${
+                  hoveredControl === "toggle-confirm-pass"
+                    ? "text-ink"
+                    : "text-muted hover:text-ink"
+                }`}
               >
                 {showConfirmPassword ? (
                   <svg
@@ -935,7 +983,15 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isSubmitDisabled}
-            className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+            onPointerEnter={() => setHoveredControl("register-submit")}
+            onPointerLeave={() => setHoveredControl(null)}
+            className={`w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-all duration-150 ${
+              isSubmitDisabled
+                ? "cursor-not-allowed opacity-50"
+                : hoveredControl === "register-submit"
+                  ? "-translate-y-0.5 cursor-pointer bg-accent-hover shadow-md shadow-accent/20"
+                  : "cursor-pointer hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md hover:shadow-accent/20"
+            }`}
           >
             {submitting ? "Creando cuenta..." : "Crear Cuenta"}
           </button>
@@ -946,7 +1002,7 @@ export default function RegisterPage() {
             ¿Ya tienes una cuenta?{" "}
             <Link
               href="/login"
-              className="font-semibold text-accent hover:underline"
+              className="cursor-pointer font-semibold text-accent hover:underline"
             >
               Inicia sesión aquí
             </Link>

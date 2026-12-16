@@ -9,10 +9,14 @@ function ViewModeToggle({
   mode,
   onChange,
   labelPrefix,
+  hoveredControl,
+  onHoverChange,
 }: {
   mode: ExplorerViewMode;
   onChange: (next: ExplorerViewMode) => void;
   labelPrefix: string;
+  hoveredControl: string | null;
+  onHoverChange: (id: string | null) => void;
 }) {
   return (
     <div
@@ -23,12 +27,16 @@ function ViewModeToggle({
       <button
         type="button"
         onClick={() => onChange("grid")}
+        onPointerEnter={() => onHoverChange("folder-view-grid")}
+        onPointerLeave={() => onHoverChange(null)}
         aria-pressed={mode === "grid"}
         title={`${labelPrefix} en cuadrícula`}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
+        className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
           mode === "grid"
             ? "bg-accent-soft text-accent font-semibold"
-            : "text-muted hover:text-ink"
+            : hoveredControl === "folder-view-grid"
+              ? "bg-surface-hover/70 text-ink"
+              : "text-muted hover:text-ink"
         }`}
       >
         <svg
@@ -50,12 +58,16 @@ function ViewModeToggle({
       <button
         type="button"
         onClick={() => onChange("vertical")}
+        onPointerEnter={() => onHoverChange("folder-view-vertical")}
+        onPointerLeave={() => onHoverChange(null)}
         aria-pressed={mode === "vertical"}
         title={`${labelPrefix} en lista vertical`}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
+        className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${
           mode === "vertical"
             ? "bg-accent-soft text-accent font-semibold"
-            : "text-muted hover:text-ink"
+            : hoveredControl === "folder-view-vertical"
+              ? "bg-surface-hover/70 text-ink"
+              : "text-muted hover:text-ink"
         }`}
       >
         <svg
@@ -85,24 +97,30 @@ function InlineFolderDeleteConfirm({
   onConfirm,
   onCancel,
   stretch = false,
+  hoveredControl,
+  onHoverChange,
 }: {
   folder: ExplorerFolder;
   isBusy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   stretch?: boolean;
+  hoveredControl: string | null;
+  onHoverChange: (id: string | null) => void;
 }) {
   const displayName = folder.name?.trim() || "Carpeta sin nombre";
+  const confirmKey = `folder-confirm-del-${folder.id}`;
+  const cancelKey = `folder-cancel-del-${folder.id}`;
 
   return (
     <div
       role="group"
       aria-label={`Confirmar eliminación de carpeta ${displayName}`}
-      className={`flex items-center gap-2.5 px-1 ${
+      className={`flex cursor-default items-center gap-2.5 px-1 ${
         stretch ? "w-full justify-between" : "justify-end"
       }`}
     >
-      <span className="whitespace-nowrap text-[11px] font-medium tracking-tight text-rose-400">
+      <span className="select-none whitespace-nowrap text-[11px] font-medium tracking-tight text-rose-400">
         ¿Desea confirmar?
       </span>
 
@@ -111,9 +129,17 @@ function InlineFolderDeleteConfirm({
           type="button"
           disabled={isBusy}
           onClick={onConfirm}
+          onPointerEnter={() => onHoverChange(confirmKey)}
+          onPointerLeave={() => onHoverChange(null)}
           title="Confirmar eliminación"
           aria-label={`Confirmar eliminar carpeta ${displayName}`}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-600 disabled:pointer-events-none disabled:opacity-40"
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-all duration-150 disabled:pointer-events-none ${
+            isBusy
+              ? "cursor-not-allowed opacity-40"
+              : hoveredControl === confirmKey
+                ? "-translate-y-0.5 cursor-pointer bg-rose-600 shadow-xs"
+                : "cursor-pointer hover:-translate-y-0.5 hover:bg-rose-600"
+          }`}
         >
           <svg
             className="h-3.5 w-3.5"
@@ -131,9 +157,17 @@ function InlineFolderDeleteConfirm({
           type="button"
           disabled={isBusy}
           onClick={onCancel}
+          onPointerEnter={() => onHoverChange(cancelKey)}
+          onPointerLeave={() => onHoverChange(null)}
           title="Cancelar eliminación"
           aria-label={`Cancelar eliminar carpeta ${displayName}`}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors disabled:pointer-events-none ${
+            isBusy
+              ? "cursor-not-allowed opacity-40 text-muted"
+              : hoveredControl === cancelKey
+                ? "cursor-pointer bg-app text-ink"
+                : "cursor-pointer text-muted hover:bg-app hover:text-ink"
+          }`}
         >
           <svg
             className="h-3.5 w-3.5"
@@ -178,6 +212,7 @@ export function FoldersSection({
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
     null
   );
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
   const safeFolders = Array.isArray(folders) ? folders : [];
   const safeViewMode: ExplorerViewMode =
@@ -194,9 +229,9 @@ export function FoldersSection({
   }
 
   return (
-    <section className="space-y-3">
+    <section className="cursor-default space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+        <h2 className="cursor-default select-none text-xs font-semibold uppercase tracking-wider text-muted">
           Carpetas ({safeFolders.length})
         </h2>
 
@@ -204,11 +239,13 @@ export function FoldersSection({
           mode={safeViewMode}
           onChange={onChangeViewMode}
           labelPrefix="carpetas"
+          hoveredControl={hoveredControl}
+          onHoverChange={setHoveredControl}
         />
       </div>
 
       {safeFolders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-edge bg-surface/50 px-4 py-7 text-center">
+        <div className="cursor-default rounded-2xl border border-dashed border-edge bg-surface/50 px-4 py-7 text-center">
           <p className="text-xs sm:text-sm font-medium text-ink">
             {hasSearchQuery
               ? "No se encontraron carpetas"
@@ -226,6 +263,7 @@ export function FoldersSection({
             const isSelected = selectedFolderId === folder.id;
             const isBusy = Boolean(busyId && busyId === folder.id);
             const isConfirmingDelete = confirmingDeleteId === folder.id;
+            const isHovered = hoveredControl === `folder-card-${folder.id}`;
             const displayName = folder.name?.trim() || "Carpeta sin nombre";
 
             return (
@@ -233,23 +271,31 @@ export function FoldersSection({
                 key={folder.id}
                 onClick={() => onSelectFolder(folder.id)}
                 onDoubleClick={() => onOpenFolder(folder.id)}
-                className={`group flex min-h-[58px] items-center justify-between gap-2 rounded-2xl border p-3 transition-colors cursor-pointer ${
+                onPointerEnter={() =>
+                  setHoveredControl(`folder-card-${folder.id}`)
+                }
+                onPointerLeave={() => setHoveredControl(null)}
+                className={`group flex min-h-[58px] cursor-pointer items-center justify-between gap-2 rounded-2xl border p-3 transition-all duration-150 ${
                   isConfirmingDelete
                     ? "border-rose-500/45 bg-surface"
                     : isSelected
                       ? "border-accent bg-accent-soft/40"
-                      : "border-edge bg-surface hover:border-accent/40 hover:bg-surface-hover/60"
+                      : isHovered
+                        ? "-translate-y-0.5 border-accent/45 bg-surface-hover/60 shadow-xs"
+                        : "border-edge bg-surface hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover/60"
                 }`}
               >
                 {isConfirmingDelete ? (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="flex w-full items-center"
+                    className="flex w-full cursor-default items-center"
                   >
                     <InlineFolderDeleteConfirm
                       folder={folder}
                       isBusy={isBusy}
                       stretch
+                      hoveredControl={hoveredControl}
+                      onHoverChange={setHoveredControl}
                       onConfirm={() => handleConfirmDelete(folder)}
                       onCancel={() => setConfirmingDeleteId(null)}
                     />
@@ -262,9 +308,22 @@ export function FoldersSection({
                         e.stopPropagation();
                         onOpenFolder(folder.id);
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      onPointerEnter={() =>
+                        setHoveredControl(`folder-open-${folder.id}`)
+                      }
+                      onPointerLeave={() =>
+                        setHoveredControl(`folder-card-${folder.id}`)
+                      }
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-transform duration-150 ${
+                          hoveredControl === `folder-open-${folder.id}` ||
+                          isHovered
+                            ? "scale-105"
+                            : "group-hover:scale-105"
+                        }`}
+                      >
                         <svg
                           className="h-4 w-4"
                           viewBox="0 0 24 24"
@@ -278,7 +337,11 @@ export function FoldersSection({
                       </span>
                       <span
                         title={displayName}
-                        className="truncate text-xs sm:text-sm font-medium text-ink group-hover:text-accent transition-colors"
+                        className={`truncate text-xs sm:text-sm font-medium transition-colors ${
+                          hoveredControl === `folder-open-${folder.id}`
+                            ? "text-accent"
+                            : "text-ink group-hover:text-accent"
+                        }`}
                       >
                         {displayName}
                       </span>
@@ -286,15 +349,25 @@ export function FoldersSection({
 
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="flex shrink-0 items-center gap-0.5"
+                      className="flex shrink-0 cursor-default items-center gap-0.5"
                     >
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => onEditFolder(folder)}
+                        onPointerEnter={() =>
+                          setHoveredControl(`folder-edit-${folder.id}`)
+                        }
+                        onPointerLeave={() => setHoveredControl(null)}
                         title="Editar carpeta"
                         aria-label={`Editar carpeta ${displayName}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink disabled:opacity-40"
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                          isBusy
+                            ? "cursor-not-allowed opacity-40 text-muted"
+                            : hoveredControl === `folder-edit-${folder.id}`
+                              ? "cursor-pointer bg-app text-ink"
+                              : "cursor-pointer text-muted hover:bg-app hover:text-ink"
+                        }`}
                       >
                         <svg
                           className="h-3.5 w-3.5"
@@ -313,9 +386,19 @@ export function FoldersSection({
                         type="button"
                         disabled={isBusy}
                         onClick={() => setConfirmingDeleteId(folder.id)}
+                        onPointerEnter={() =>
+                          setHoveredControl(`folder-del-${folder.id}`)
+                        }
+                        onPointerLeave={() => setHoveredControl(null)}
                         title="Eliminar carpeta"
                         aria-label={`Eliminar carpeta ${displayName}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-40"
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                          isBusy
+                            ? "cursor-not-allowed opacity-40 text-muted"
+                            : hoveredControl === `folder-del-${folder.id}`
+                              ? "cursor-pointer bg-rose-500/15 text-rose-500"
+                              : "cursor-pointer text-muted hover:bg-rose-500/15 hover:text-rose-500"
+                        }`}
                       >
                         <svg
                           className="h-3.5 w-3.5"
@@ -346,6 +429,7 @@ export function FoldersSection({
               const isSelected = selectedFolderId === folder.id;
               const isBusy = Boolean(busyId && busyId === folder.id);
               const isConfirmingDelete = confirmingDeleteId === folder.id;
+              const isHovered = hoveredControl === `folder-row-${folder.id}`;
               const displayName = folder.name?.trim() || "Carpeta sin nombre";
 
               return (
@@ -353,12 +437,18 @@ export function FoldersSection({
                   key={folder.id}
                   onClick={() => onSelectFolder(folder.id)}
                   onDoubleClick={() => onOpenFolder(folder.id)}
-                  className={`group flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 transition-colors cursor-pointer ${
+                  onPointerEnter={() =>
+                    setHoveredControl(`folder-row-${folder.id}`)
+                  }
+                  onPointerLeave={() => setHoveredControl(null)}
+                  className={`group flex min-h-[60px] cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors ${
                     isConfirmingDelete
                       ? "bg-rose-500/5"
                       : isSelected
                         ? "bg-accent-soft/35"
-                        : "hover:bg-surface-hover/50"
+                        : isHovered
+                          ? "bg-surface-hover/50"
+                          : "hover:bg-surface-hover/50"
                   }`}
                 >
                   <button
@@ -367,9 +457,22 @@ export function FoldersSection({
                       e.stopPropagation();
                       onOpenFolder(folder.id);
                     }}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    onPointerEnter={() =>
+                      setHoveredControl(`folder-row-open-${folder.id}`)
+                    }
+                    onPointerLeave={() =>
+                      setHoveredControl(`folder-row-${folder.id}`)
+                    }
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-transform duration-150 ${
+                        hoveredControl === `folder-row-open-${folder.id}` ||
+                        isHovered
+                          ? "scale-105"
+                          : "group-hover:scale-105"
+                      }`}
+                    >
                       <svg
                         className="h-4 w-4"
                         viewBox="0 0 24 24"
@@ -383,7 +486,11 @@ export function FoldersSection({
                     </span>
                     <span
                       title={displayName}
-                      className="truncate text-xs sm:text-sm font-medium text-ink group-hover:text-accent transition-colors"
+                      className={`truncate text-xs sm:text-sm font-medium transition-colors ${
+                        hoveredControl === `folder-row-open-${folder.id}`
+                          ? "text-accent"
+                          : "text-ink group-hover:text-accent"
+                      }`}
                     >
                       {displayName}
                     </span>
@@ -391,12 +498,14 @@ export function FoldersSection({
 
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="flex shrink-0 items-center gap-1"
+                    className="flex shrink-0 cursor-default items-center gap-1"
                   >
                     {isConfirmingDelete ? (
                       <InlineFolderDeleteConfirm
                         folder={folder}
                         isBusy={isBusy}
+                        hoveredControl={hoveredControl}
+                        onHoverChange={setHoveredControl}
                         onConfirm={() => handleConfirmDelete(folder)}
                         onCancel={() => setConfirmingDeleteId(null)}
                       />
@@ -406,9 +515,19 @@ export function FoldersSection({
                           type="button"
                           disabled={isBusy}
                           onClick={() => onEditFolder(folder)}
+                          onPointerEnter={() =>
+                            setHoveredControl(`folder-row-edit-${folder.id}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           title="Editar carpeta"
                           aria-label={`Editar carpeta ${displayName}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-app hover:text-ink disabled:opacity-40"
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                            isBusy
+                              ? "cursor-not-allowed opacity-40 text-muted"
+                              : hoveredControl === `folder-row-edit-${folder.id}`
+                                ? "cursor-pointer bg-app text-ink"
+                                : "cursor-pointer text-muted hover:bg-app hover:text-ink"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -427,9 +546,19 @@ export function FoldersSection({
                           type="button"
                           disabled={isBusy}
                           onClick={() => setConfirmingDeleteId(folder.id)}
+                          onPointerEnter={() =>
+                            setHoveredControl(`folder-row-del-${folder.id}`)
+                          }
+                          onPointerLeave={() => setHoveredControl(null)}
                           title="Eliminar carpeta"
                           aria-label={`Eliminar carpeta ${displayName}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-40"
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                            isBusy
+                              ? "cursor-not-allowed opacity-40 text-muted"
+                              : hoveredControl === `folder-row-del-${folder.id}`
+                                ? "cursor-pointer bg-rose-500/15 text-rose-500"
+                                : "cursor-pointer text-muted hover:bg-rose-500/15 hover:text-rose-500"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5"
