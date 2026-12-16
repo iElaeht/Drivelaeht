@@ -7,8 +7,6 @@ const extraDevOrigins = (process.env.ALLOWED_DEV_ORIGINS || "")
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  cacheComponents: false,
-  partialPrefetching: false,
   allowedDevOrigins: [
     "localhost",
     "127.0.0.1",
@@ -18,14 +16,6 @@ const nextConfig: NextConfig = {
   ],
   images: {
     unoptimized: true,
-  },
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
   },
   async headers() {
     return [

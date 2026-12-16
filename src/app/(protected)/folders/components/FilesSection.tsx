@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatStorageSize } from "@/lib/format";
 import type { ExplorerFile } from "../components/FoldersExplorer";
-import type { ExplorerViewMode } from "../folders/FoldersSection";
+import type { ExplorerViewMode } from "./FoldersSection";
 import { ExplorerPagination } from "../components/ExplorerPagination";
 import {
   FilesFiltersBar,

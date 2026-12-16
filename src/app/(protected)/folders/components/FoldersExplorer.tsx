@@ -8,11 +8,11 @@ import {
   type ToastData,
   type ToastVariant,
 } from "@/components/ui/ToastAlert";
-import { UploadConfirmModal } from "../files/UploadConfirmModal";
-import { FileEditModal } from "../files/FileEditModal";
-import { FoldersSection, type ExplorerViewMode } from "../folders/FoldersSection";
-import { FILES_PER_PAGE, FilesSection } from "../files/FilesSection";
-import type { FileSortDirection, FileSortField } from "../files/FilesFiltersBar";
+import { UploadConfirmModal } from "./UploadConfirmModal";
+import { FileEditModal } from "./FileEditModal";
+import { FoldersSection, type ExplorerViewMode } from "./FoldersSection";
+import { FILES_PER_PAGE, FilesSection } from "./FilesSection";
+import type { FileSortDirection, FileSortField } from "./FilesFiltersBar";
 
 export interface ExplorerFolder {
   id: string;
