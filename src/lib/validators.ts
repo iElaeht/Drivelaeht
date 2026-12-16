@@ -55,12 +55,55 @@ export const updateFileSchema = z.object({
   restore: z.boolean().optional(),
 });
 
+const optionalEmailSchema = z
+  .string()
+  .trim()
+  .max(160, "Email is too long")
+  .refine(
+    (val) => val.length === 0 || z.string().email().safeParse(val).success,
+    "Invalid email address"
+  )
+  .optional()
+  .nullable();
+
 export const createContactSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
   phone: z.string().trim().max(40).optional().nullable(),
-  email: z.string().trim().email().optional().nullable(),
+  email: optionalEmailSchema,
+  company: z.string().trim().max(140).optional().nullable(),
+  companyPhone: z.string().trim().max(40).optional().nullable(),
+  companyEmail: optionalEmailSchema,
   notes: z.string().trim().max(500).optional().nullable(),
+  isFavorite: z.boolean().default(false),
 });
+
+export const updateContactSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_-]{8,64}$/, "Invalid contact id"),
+    name: z.string().trim().min(1, "Name is required").max(120).optional(),
+    phone: z.string().trim().max(40).optional().nullable(),
+    email: optionalEmailSchema,
+    company: z.string().trim().max(140).optional().nullable(),
+    companyPhone: z.string().trim().max(40).optional().nullable(),
+    companyEmail: optionalEmailSchema,
+    notes: z.string().trim().max(500).optional().nullable(),
+    isFavorite: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.phone !== undefined ||
+      data.email !== undefined ||
+      data.company !== undefined ||
+      data.companyPhone !== undefined ||
+      data.companyEmail !== undefined ||
+      data.notes !== undefined ||
+      data.isFavorite !== undefined,
+    { message: "At least one updatable field is required" }
+  );
 
 export const clipboardTypeSchema = z.enum(["TEXT", "URL", "CODE", "NOTE"]);
 

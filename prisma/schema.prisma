@@ -107,17 +107,23 @@ model File {
 }
 
 model Contact {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String?
-  email     String?
-  notes     String?
-  userId    String
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  name         String
+  phone        String?
+  email        String?
+  company      String?
+  companyPhone String?
+  companyEmail String?
+  notes        String?
+  isFavorite   Boolean  @default(false)
+  userId       String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, isFavorite, name])
 }
 
 model Clipboard {
